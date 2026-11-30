@@ -1,0 +1,484 @@
+import mongoose from 'mongoose';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app';
+import { MemoryBus } from '../src/lib/bus';
+import { Leader } from '../src/lib/leader';
+import { Rpc } from '../src/lib/rpc';
+import { hotp } from '../src/lib/totp';
+import { AdminLog } from '../src/models/AdminLog';
+import { Friendship } from '../src/models/Friendship';
+import { Match } from '../src/models/Match';
+import { Season } from '../src/models/Season';
+import { Tournament } from '../src/models/Tournament';
+import { Transaction } from '../src/models/Transaction';
+import { User } from '../src/models/User';
+import { recordResult } from '../src/results';
+import { MongoSnapshotStore } from '../src/lib/persistence';
+import { GameSnapshotModel } from '../src/models/GameSnapshot';
+import type { RoomSnapshot } from '../src/rooms';
+import { TournamentService, tournamentRef } from '../src/tournaments';
+
+/**
+ * Runs the real REST layer against a real MongoDB. Skipped unless TEST_MONGODB_URI is set, e.g.
+ *   TEST_MONGODB_URI=mongodb://127.0.0.1:27017/ludo-itest npm test -w @ludo/server
+ * The database is wiped at the start.
+ */
+const uri = process.env.TEST_MONGODB_URI;
+const app = createApp('http://localhost:3000', { registerLimit: 100_000, loginLimit: 100_000, authLimit: 100_000 });
+const PASSWORD = 'test-password-123';
+let n = 0;
+
+async function signup(name: string, extra: { admin?: boolean } = {}) {
+  n++;
+  const res = await request(app).post('/api/auth/register').send({ name, email: `${name.toLowerCase()}${n}@example.test`, password: PASSWORD }).expect(201);
+  const id = res.body.user.id as string;
+  if (extra.admin) await User.updateOne({ _id: id }, { role: 'admin' });
+  return { id, token: res.body.token as string, email: `${name.toLowerCase()}${n}@example.test`, auth: { Authorization: `Bearer ${res.body.token}` } };
+}
+
+describe.skipIf(!uri)('REST API on a real database', () => {
+  beforeAll(async () => {
+    await mongoose.connect(uri!);
+    await mongoose.connection.dropDatabase();
+    await Promise.all(mongoose.modelNames().map((m) => mongoose.model(m).syncIndexes()));
+  });
+  afterAll(async () => {
+    await mongoose.disconnect();
+  });
+
+  describe('accounts', () => {
+    it('registers, logs in, reads the profile and logs out (revoking the session)', async () => {
+      const u = await signup('Ada');
+      const login = await request(app).post('/api/auth/login').send({ email: u.email, password: PASSWORD }).expect(200);
+      const me = await request(app).get('/api/users/me').set('Authorization', `Bearer ${login.body.token}`).expect(200);
+      expect(me.body).toMatchObject({ name: 'Ada', coins: 1000, level: 1 });
+      expect(me.body.equipped.boardTheme).toBe('theme-classic');
+      expect(me.body.inventory).toContain('theme-classic');
+      await request(app).post('/api/auth/logout').set('Authorization', `Bearer ${login.body.token}`).expect(204);
+      await request(app).get('/api/users/me').set('Authorization', `Bearer ${login.body.token}`).expect(401);
+    });
+
+    it('rejects a wrong password and a duplicate email, and creates guests', async () => {
+      const u = await signup('Bea');
+      await request(app).post('/api/auth/login').send({ email: u.email, password: 'wrong-password-1' }).expect(401);
+      await request(app).post('/api/auth/register').send({ name: 'Bea2', email: u.email, password: PASSWORD }).expect(409);
+      const g = await request(app).post('/api/auth/guest').send({}).expect(201);
+      expect(g.body.user.name).toMatch(/^Guest\d{4}$/);
+    });
+  });
+
+  describe('money-like operations are atomic', () => {
+    it('daily reward can only be claimed once, even with parallel requests', async () => {
+      const u = await signup('Cy');
+      const results = await Promise.all(Array.from({ length: 10 }, () => request(app).post('/api/users/me/daily-reward').set(u.auth).send({})));
+      expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+      expect(results.filter((r) => r.status === 429)).toHaveLength(9);
+      const me = await request(app).get('/api/users/me').set(u.auth);
+      expect(me.body.coins).toBe(1100);
+    });
+
+    it('a store item can only be bought once and never overspends', async () => {
+      const u = await signup('Di');
+      const results = await Promise.all(Array.from({ length: 6 }, () => request(app).post('/api/store/buy').set(u.auth).send({ itemId: 'theme-midnight' })));
+      expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+      const me = (await request(app).get('/api/users/me').set(u.auth)).body;
+      expect(me.coins).toBe(200); // 1000 - 800, once
+      expect(me.inventory.filter((i: string) => i === 'theme-midnight')).toHaveLength(1);
+      await request(app).post('/api/store/buy').set(u.auth).send({ itemId: 'theme-sunset' }).expect(402); // 1200 > 200
+      await request(app).post('/api/store/equip').set(u.auth).send({ itemId: 'theme-royal' }).expect(403); // not owned
+      await request(app).post('/api/store/equip').set(u.auth).send({ itemId: 'theme-midnight' }).expect(200);
+      await request(app).post('/api/store/buy').set(u.auth).send({ itemId: 'theme-season' }).expect(400); // exclusive: not for sale
+    });
+
+    it('the free spin can only be used once per day', async () => {
+      const u = await signup('Eve');
+      const results = await Promise.all(Array.from({ length: 5 }, () => request(app).post('/api/rewards/spin').set(u.auth).send({})));
+      expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+      expect(results.filter((r) => r.status === 429)).toHaveLength(4);
+    });
+
+    it('season rewards require the level, pay once, and gate the premium track', async () => {
+      await Season.create({ number: 1, name: 'Test', startsAt: new Date(Date.now() - 1000), endsAt: new Date(Date.now() + 86_400_000 * 5) });
+      const u = await signup('Fay');
+      await request(app).post('/api/season/claim').set(u.auth).send({ level: 1, track: 'free' }).expect(409); // level not reached
+      await User.updateOne({ _id: u.id }, { 'season.xp': 250 });
+      const attempts = await Promise.all(Array.from({ length: 5 }, () => request(app).post('/api/season/claim').set(u.auth).send({ level: 1, track: 'free' })));
+      expect(attempts.filter((r) => r.status === 200)).toHaveLength(1);
+      await request(app).post('/api/season/claim').set(u.auth).send({ level: 2, track: 'premium' }).expect(409); // no premium pass
+      const me = (await request(app).get('/api/users/me').set(u.auth)).body;
+      expect(me.coins).toBe(1000 + 60); // level 1 free reward = 50 + 10
+    });
+  });
+
+  describe('leaderboard', () => {
+    it('lists ranked players without leaking balances or inventory', async () => {
+      const u = await signup('Gus');
+      await User.updateOne({ _id: u.id }, { 'stats.played': 3, 'stats.won': 2 });
+      const res = await request(app).get('/api/users/leaderboard').set(u.auth).expect(200);
+      const row = res.body.find((r: { id: string }) => r.id === u.id);
+      expect(row).toMatchObject({ rank: 1, name: 'Gus', level: 1 });
+      expect(Object.keys(row).sort()).toEqual(['avatar', 'id', 'level', 'name', 'rank', 'stats']);
+    });
+  });
+
+  describe('finished games', () => {
+    it('credits coins, XP, counters, achievements and the ledger', async () => {
+      const a = await signup('Hal');
+      const b = await signup('Ivy');
+      const stats = { cuts: 2, home: 4, sixes: 3, timesCut: 0 };
+      await recordResult({
+        code: 'TEST1', fixed: false, mode: 'classic', startedAt: Date.now() - 60_000, moves: 80,
+        players: [
+          { userId: a.id, name: 'Hal', color: 'red', isBot: false, rank: 1, stats },
+          { userId: b.id, name: 'Ivy', color: 'yellow', isBot: false, rank: 2, stats: { cuts: 0, home: 1, sixes: 1, timesCut: 2 } },
+        ],
+      });
+      const winner = await User.findById(a.id).lean();
+      expect(winner?.coins).toBe(1000 + 100 + 50 + 100 + 250); // win(50*2) + first-game + first-win + flawless-1 achievements
+      expect(winner?.counters).toMatchObject({ played: 1, won: 1, cuts: 2, home: 4, sixes: 3, winStreak: 1, bestWinStreak: 1, flawless: 1 });
+      expect(winner?.achievements?.map((x) => x.id).sort()).toEqual(['first-game', 'first-win', 'flawless-1']);
+      const loser = await User.findById(b.id).lean();
+      expect(loser?.coins).toBe(1000 + 5 + 50);
+      expect(loser?.counters).toMatchObject({ played: 1, won: 0, winStreak: 0, flawless: 0 });
+      expect(await Match.countDocuments({ code: 'TEST1' })).toBe(1);
+      const ledger = await Transaction.find({ user: a.id, kind: 'match' }).lean();
+      expect(ledger).toHaveLength(1);
+      expect(ledger[0].coins).toBe(100);
+    });
+
+    it('does not count games that were abandoned almost immediately toward achievements', async () => {
+      const a = await signup('Jo');
+      await recordResult({
+        code: 'TEST2', fixed: false, mode: 'classic', startedAt: Date.now(), moves: 2,
+        players: [{ userId: a.id, name: 'Jo', color: 'red', isBot: false, rank: 1, stats: { cuts: 0, home: 0, sixes: 0, timesCut: 0 } }],
+      });
+      const u = await User.findById(a.id).lean();
+      expect(u?.stats?.played).toBe(1); // still a played game...
+      expect(u?.achievements ?? []).toHaveLength(0); // ...but no achievement progress
+    });
+  });
+
+  describe('friends', () => {
+    it('handles requests, mutual requests, blocking and live lists', async () => {
+      const a = await signup('Kim');
+      const b = await signup('Lou');
+      const c = await signup('Max');
+      await request(app).post('/api/friends/requests').set(a.auth).send({ userId: b.id }).expect(201);
+      await request(app).post('/api/friends/requests').set(a.auth).send({ userId: b.id }).expect(409);
+      const incoming = await request(app).get('/api/friends/requests').set(b.auth).expect(200);
+      expect(incoming.body[0].from.name).toBe('Kim');
+      await request(app).post(`/api/friends/requests/${incoming.body[0].requestId}/accept`).set(b.auth).send({}).expect(200);
+      const list = await request(app).get('/api/friends').set(a.auth).expect(200);
+      expect(list.body.map((f: { name: string }) => f.name)).toEqual(['Lou']);
+      // a reverse request auto-accepts
+      await request(app).post('/api/friends/requests').set(c.auth).send({ userId: a.id }).expect(201);
+      expect((await request(app).post('/api/friends/requests').set(a.auth).send({ userId: c.id }).expect(200)).body.status).toBe('accepted');
+      // blocking removes the friendship and hides both players from each other
+      await request(app).post('/api/friends/block').set(a.auth).send({ userId: b.id }).expect(201);
+      expect(await Friendship.countDocuments({ status: 'accepted', $or: [{ requester: b.id }, { recipient: b.id }] })).toBe(0);
+      expect((await request(app).get('/api/friends/search?q=Lou').set(a.auth)).body).toEqual([]);
+      expect((await request(app).get('/api/friends/search?q=Kim').set(b.auth)).body).toEqual([]);
+      await request(app).post('/api/friends/requests').set(b.auth).send({ userId: a.id }).expect(403);
+      await request(app).post('/api/friends/requests').set(a.auth).send({ userId: a.id }).expect(400);
+    });
+  });
+
+  describe('reports and bans', () => {
+    it('files a report, limits duplicates, lets an admin ban, and cuts the banned player off', async () => {
+      const reporter = await signup('Ned');
+      const target = await signup('Oz');
+      const admin = await signup('Pat', { admin: true });
+      await request(app).post('/api/reports').set(reporter.auth).send({ userId: target.id, reason: 'cheating', details: 'rolled sixes' }).expect(201);
+      await request(app).post('/api/reports').set(reporter.auth).send({ userId: target.id, reason: 'spam' }).expect(409);
+      await request(app).post('/api/reports').set(reporter.auth).send({ userId: reporter.id, reason: 'spam' }).expect(400);
+      await request(app).get('/api/admin/reports').set(reporter.auth).expect(403); // not an admin
+      const queue = await request(app).get('/api/admin/reports').set(admin.auth).expect(200);
+      const report = queue.body.find((r: { target?: { _id: string } }) => r.target?._id === target.id);
+      expect(report.openReportsAgainstTarget).toBe(1);
+      await request(app).patch(`/api/admin/reports/${report._id}`).set(admin.auth).send({ status: 'actioned', ban: true }).expect(200);
+      await request(app).get('/api/users/me').set(target.auth).expect(401); // sessions revoked
+      await request(app).post('/api/auth/login').send({ email: target.email, password: PASSWORD }).expect(403);
+      await request(app).post(`/api/admin/users/${target.id}/unban`).set(admin.auth).send({}).expect(200);
+      await request(app).post('/api/auth/login').send({ email: target.email, password: PASSWORD }).expect(200);
+    });
+
+    it('admin balance adjustments never push a balance below zero', async () => {
+      const admin = await signup('Quin', { admin: true });
+      const u = await signup('Rae');
+      await request(app).post(`/api/admin/users/${u.id}/grant`).set(admin.auth).send({ coins: -5000, reason: 'too much' }).expect(409);
+      await request(app).post(`/api/admin/users/${u.id}/grant`).set(admin.auth).send({ coins: -400, diamonds: 5, reason: 'correction' }).expect(200);
+      const me = (await request(app).get('/api/users/me').set(u.auth)).body;
+      expect(me.coins).toBe(600);
+      expect(me.diamonds).toBe(15);
+    });
+  });
+
+  describe('tournaments', () => {
+    it('shows a finished tournament with its payouts (regression: lean documents return plain objects, not Maps)', async () => {
+      const [a, b, c, d] = await Promise.all(['Sid', 'Tia', 'Uma', 'Vic'].map((x) => signup(x)));
+      const bracketMatch = (p: string, q: string, w: string | null, roomCode?: string) => ({ a: p, b: q, winner: w, status: w ? 'done' : 'pending', roomCode });
+      const t = await Tournament.create({
+        name: 'Done Cup', size: 4, entryFee: 100, status: 'finished', startsAt: new Date(),
+        players: [a.id, b.id, c.id, d.id],
+        bracket: [[bracketMatch(a.id, b.id, a.id), bracketMatch(c.id, d.id, c.id)], [bracketMatch(a.id, c.id, a.id)]],
+        results: { first: a.id, second: c.id, third: [b.id, d.id], payouts: new Map([[a.id, 240], [c.id, 100], [b.id, 30], [d.id, 30]]) },
+      });
+      tournamentRef.current = new TournamentService(
+        { isPlaying: async () => false, leave: async () => undefined, createFixed: () => 'XXXXX', roomAlive: async () => false },
+        { leader: new Leader(new MemoryBus(), 'n'), rpc: new Rpc(new MemoryBus(), 'n') },
+      );
+      const res = await request(app).get(`/api/tournaments/${t._id}`).set(a.auth).expect(200);
+      expect(res.body.status).toBe('finished');
+      expect(res.body.results.payouts).toEqual({ [a.id]: 240, [c.id]: 100, [b.id]: 30, [d.id]: 30 });
+      expect(res.body.results.first).toBe(a.id);
+      expect(res.body.prizePool).toBe(400);
+      expect(res.body.joined).toBe(true);
+    });
+
+    it('charges the entry fee once, refuses a full or already-joined event, and refunds on leaving', async () => {
+      const u = await signup('Wes');
+      const t = await Tournament.create({ name: 'Open Cup', size: 4, entryFee: 100, startsAt: new Date(Date.now() + 3_600_000) });
+      const join = () => request(app).post(`/api/tournaments/${t._id}/join`).set(u.auth).send({});
+      const results = await Promise.all([join(), join(), join()]);
+      expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+      expect((await request(app).get('/api/users/me').set(u.auth)).body.coins).toBe(900);
+      await request(app).post(`/api/tournaments/${t._id}/leave`).set(u.auth).send({}).expect(200);
+      expect((await request(app).get('/api/users/me').set(u.auth)).body.coins).toBe(1000);
+      await request(app).post(`/api/tournaments/${t._id}/leave`).set(u.auth).send({}).expect(409);
+    });
+  });
+
+  describe('game snapshots', () => {
+    const snap = (code: string, n = 0) => ({ code, n }) as unknown as RoomSnapshot;
+    const store = new MongoSnapshotStore();
+
+    it('saves, updates in place, lists by owner and removes', async () => {
+      expect(await store.save({ code: 'SNAP1', owner: 'n1', snapshot: snap('SNAP1', 1) })).toBe(true);
+      expect(await store.save({ code: 'SNAP1', owner: 'n1', snapshot: snap('SNAP1', 2) })).toBe(true);
+      expect(await GameSnapshotModel.countDocuments({ code: 'SNAP1' })).toBe(1);
+      expect(((await store.ownedBy('n1')).find((r) => r.code === 'SNAP1')!.snapshot as unknown as { n: number }).n).toBe(2);
+      expect((await store.listForeign('n2')).some((r) => r.code === 'SNAP1')).toBe(true);
+      expect(await store.has('SNAP1')).toBe(true);
+      await store.remove('SNAP1');
+      expect(await store.has('SNAP1')).toBe(false);
+    });
+
+    it('lets only one of several racing nodes claim a game, and blocks the old owner from overwriting it', async () => {
+      await store.save({ code: 'SNAP2', owner: 'dead', snapshot: snap('SNAP2', 1) });
+      const [rec] = (await store.listForeign('x')).filter((r) => r.code === 'SNAP2');
+      const results = await Promise.all(['a', 'b', 'c', 'd', 'e'].map((me) => store.claim(rec, me)));
+      expect(results.filter(Boolean)).toHaveLength(1);
+      const owner = ['a', 'b', 'c', 'd', 'e'][results.indexOf(true)];
+      expect((await GameSnapshotModel.findOne({ code: 'SNAP2' }).lean())?.owner).toBe(owner);
+      // the previous owner comes back and tries to save: refused, and the new owner's copy is untouched
+      expect(await store.save({ code: 'SNAP2', owner: 'dead', snapshot: snap('SNAP2', 99) })).toBe(false);
+      expect(((await GameSnapshotModel.findOne({ code: 'SNAP2' }).lean())!.snapshot as unknown as { n: number }).n).toBe(1);
+    });
+
+    it('has a TTL index so abandoned games clean themselves up', async () => {
+      const idx = await GameSnapshotModel.collection.indexes();
+      expect(idx.some((i) => i.expireAfterSeconds === 86400)).toBe(true);
+    });
+  });
+  describe('account security', () => {
+    const login = (email: string, extra: object = {}) => request(app).post('/api/auth/login').send({ email, password: PASSWORD, ...extra });
+    const otp = (secret: string, offset = 0) => hotp(secret, Math.floor(Date.now() / 1000 / 30) + offset);
+
+    it('locks an account after repeated wrong passwords, even for the right password, and unlocks afterwards', async () => {
+      const u = await signup('Lock');
+      for (let i = 0; i < 4; i++) await request(app).post('/api/auth/login').send({ email: u.email, password: 'wrong-password-1' }).expect(401);
+      await request(app).post('/api/auth/login').send({ email: u.email, password: 'wrong-password-1' }).expect(401); // 5th failure trips the lock
+      const locked = await login(u.email).expect(429);
+      expect(locked.body.code).toBe('ACCOUNT_LOCKED');
+      await User.updateOne({ _id: u.id }, { lockedUntil: new Date(Date.now() - 1000) });
+      await login(u.email).expect(200);
+      expect((await User.findById(u.id))?.loginFailures).toBe(0);
+    });
+
+    it('does not let a successful login reset a lock, and counts racing failures atomically', async () => {
+      const u = await signup('Race');
+      await Promise.all(Array.from({ length: 5 }, () => request(app).post('/api/auth/login').send({ email: u.email, password: 'wrong-password-1' })));
+      const doc = await User.findById(u.id);
+      expect(doc?.lockedUntil && doc.lockedUntil.getTime() > Date.now()).toBe(true);
+    });
+
+    it('lists sessions, signs out other devices and revokes a single one', async () => {
+      const u = await signup('Sess');
+      const second = await login(u.email).set('User-Agent', 'TestPhone/1.0').expect(200);
+      const third = await login(u.email).expect(200);
+      const list = await request(app).get('/api/auth/security').set('Authorization', `Bearer ${second.body.token}`).expect(200);
+      expect(list.body.sessions).toHaveLength(3);
+      const current = list.body.sessions.find((s: { current: boolean }) => s.current);
+      expect(current.agent).toBe('TestPhone/1.0');
+      const other = list.body.sessions.find((s: { id: string; current: boolean }) => !s.current);
+      await request(app).delete(`/api/auth/sessions/${other.id}`).set('Authorization', `Bearer ${second.body.token}`).expect(204);
+      await request(app).delete(`/api/auth/sessions/${other.id}`).set('Authorization', `Bearer ${second.body.token}`).expect(404);
+      await request(app).post('/api/auth/logout-others').set('Authorization', `Bearer ${second.body.token}`).expect(204);
+      await request(app).get('/api/users/me').set('Authorization', `Bearer ${second.body.token}`).expect(200);
+      await request(app).get('/api/users/me').set('Authorization', `Bearer ${third.body.token}`).expect(401);
+      await request(app).get('/api/users/me').set('Authorization', `Bearer ${u.token}`).expect(401);
+      const after = await request(app).get('/api/auth/security').set('Authorization', `Bearer ${second.body.token}`).expect(200);
+      expect(after.body.sessions).toHaveLength(1);
+    });
+
+    it('changes the password, keeps this device signed in and signs the others out', async () => {
+      const u = await signup('Pass');
+      const other = await login(u.email).expect(200);
+      await request(app).post('/api/auth/password').set(u.auth).send({ currentPassword: 'not-my-password', newPassword: 'brand-new-pass-1' }).expect(401);
+      await request(app).post('/api/auth/password').set(u.auth).send({ currentPassword: PASSWORD, newPassword: PASSWORD }).expect(400);
+      await request(app).post('/api/auth/password').set(u.auth).send({ currentPassword: PASSWORD, newPassword: 'short' }).expect(400);
+      await request(app).post('/api/auth/password').set(u.auth).send({ currentPassword: PASSWORD, newPassword: 'brand-new-pass-1' }).expect(204);
+      await request(app).get('/api/users/me').set(u.auth).expect(200);
+      await request(app).get('/api/users/me').set('Authorization', `Bearer ${other.body.token}`).expect(401);
+      await login(u.email).expect(401);
+      await request(app).post('/api/auth/login').send({ email: u.email, password: 'brand-new-pass-1' }).expect(200);
+    });
+
+    it('refuses password and 2FA changes for guests', async () => {
+      const g = await request(app).post('/api/auth/guest').send({}).expect(201);
+      const h = { Authorization: `Bearer ${g.body.token}` };
+      await request(app).post('/api/auth/password').set(h).send({ currentPassword: 'x', newPassword: 'another-pass-123' }).expect(400);
+      await request(app).post('/api/auth/2fa/setup').set(h).expect(400);
+      await request(app).get('/api/auth/security').expect(401);
+    });
+
+    it('sets up two-factor, requires it at login, refuses replays, and accepts a recovery code once', async () => {
+      const u = await signup('Tfa');
+      const setup = await request(app).post('/api/auth/2fa/setup').set(u.auth).expect(200);
+      expect(setup.body.otpauthUrl).toMatch(/^otpauth:\/\/totp\//);
+      const secret = setup.body.secret as string;
+      // the stored secret is encrypted, not the plain value
+      const raw = await User.findById(u.id).select('+totp.secret');
+      expect(raw?.totp?.secret).toBeTruthy();
+      expect(raw?.totp?.secret).not.toContain(secret);
+
+      await request(app).post('/api/auth/2fa/enable').set(u.auth).send({ code: '000000' }).expect(401);
+      const enabled = await request(app).post('/api/auth/2fa/enable').set(u.auth).send({ code: otp(secret) }).expect(200);
+      expect(enabled.body.recoveryCodes).toHaveLength(8);
+      const recovered = await User.findById(u.id).select('+totp.recovery');
+      expect(JSON.stringify(recovered?.totp?.recovery)).not.toContain(enabled.body.recoveryCodes[0]); // only hashes are stored
+
+      const needCode = await login(u.email).expect(401);
+      expect(needCode.body.code).toBe('TOTP_REQUIRED');
+      const bad = await login(u.email, { totp: '123456' }).expect(401);
+      expect(bad.body.code).toBe('INVALID_TOTP');
+      // the code used to enable 2FA is already spent; the next step's code works once
+      await login(u.email, { totp: otp(secret) }).expect(401);
+      const next = otp(secret, 1);
+      const ok = await login(u.email, { totp: next }).expect(200);
+      expect(ok.body.token).toBeTruthy();
+      const meta = (await request(app).get('/api/auth/security').set('Authorization', `Bearer ${ok.body.token}`)).body;
+      expect(meta.totpEnabled).toBe(true);
+      expect(meta.sessions.find((s: { current: boolean }) => s.current).mfa).toBe(true);
+      await login(u.email, { totp: next }).expect(401); // replay of the same step
+
+      const code = enabled.body.recoveryCodes[0] as string;
+      await login(u.email, { recoveryCode: code.toUpperCase() }).expect(200);
+      await login(u.email, { recoveryCode: code }).expect(401); // one use only
+
+      await request(app).post('/api/auth/2fa/disable').set(u.auth).send({ password: 'wrong-wrong-1', recoveryCode: enabled.body.recoveryCodes[1] }).expect(401);
+      await request(app).post('/api/auth/2fa/disable').set(u.auth).send({ password: PASSWORD, recoveryCode: enabled.body.recoveryCodes[1] }).expect(204);
+      await login(u.email).expect(200);
+    });
+
+    describe('staff roles', () => {
+      it('lets a moderator review reports and ban users but nothing financial, and never ban staff', async () => {
+        const admin = await signup('Boss', { admin: true });
+        const mod = await signup('Mod');
+        const victim = await signup('Vic');
+        await request(app).post(`/api/admin/users/${mod.id}/role`).set(admin.auth).send({ role: 'moderator', reason: 'new hire' }).expect(200);
+        await request(app).get('/api/admin/reports').set(mod.auth).expect(200);
+        await request(app).get('/api/admin/users').set(mod.auth).expect(200);
+        const me = await request(app).get('/api/admin/me').set(mod.auth).expect(200);
+        expect(me.body.permissions).toContain('users.ban');
+        expect(me.body.permissions).not.toContain('economy.grant');
+
+        const denied = await request(app).post(`/api/admin/users/${victim.id}/grant`).set(mod.auth).send({ coins: 100, reason: 'nope nope' }).expect(403);
+        expect(denied.body.code).toBe('PERMISSION_DENIED');
+        await request(app).get('/api/admin/logs').set(mod.auth).expect(403);
+        await request(app).post(`/api/admin/users/${victim.id}/role`).set(mod.auth).send({ role: 'admin', reason: 'promote myself' }).expect(403);
+        await request(app).post('/api/admin/tournaments').set(mod.auth).send({}).expect(403);
+
+        await request(app).post(`/api/admin/users/${admin.id}/ban`).set(mod.auth).send({ reason: 'trying it' }).expect(404); // staff are protected
+        await request(app).post(`/api/admin/users/${victim.id}/ban`).set(mod.auth).send({ reason: 'cheating in games' }).expect(200);
+        await request(app).get('/api/users/me').set(victim.auth).expect(401);
+      });
+
+      it('keeps ordinary users out, protects against self-role changes, and refuses staff roles for guests', async () => {
+        const admin = await signup('Chief', { admin: true });
+        const user = await signup('Plain');
+        await request(app).get('/api/admin/stats').set(user.auth).expect(403);
+        await request(app).post(`/api/admin/users/${admin.id}/role`).set(admin.auth).send({ role: 'user', reason: 'demote myself' }).expect(400);
+        const g = await request(app).post('/api/auth/guest').send({}).expect(201);
+        await request(app).post(`/api/admin/users/${g.body.user.id}/role`).set(admin.auth).send({ role: 'moderator', reason: 'guest mod' }).expect(400);
+        expect((await User.findById(g.body.user.id))?.role).toBe('user');
+      });
+
+      it('writes role changes to the audit log and exports it as safe CSV', async () => {
+        const admin = await signup('Audit', { admin: true });
+        const target = await signup('Target');
+        await request(app).post(`/api/admin/users/${target.id}/role`).set(admin.auth).send({ role: 'moderator', reason: '=HYPERLINK("http://evil")' }).expect(200);
+        const logs = await request(app).get('/api/admin/logs?action=role').set(admin.auth).expect(200);
+        expect(logs.body.length).toBeGreaterThan(0);
+        expect(logs.body[0].details).toContain('user -> moderator');
+        const csv = await request(app).get('/api/admin/logs/export?action=role').set(admin.auth).expect(200);
+        expect(csv.headers['content-type']).toMatch(/text\/csv/);
+        expect(csv.headers['content-disposition']).toContain('admin-log.csv');
+        expect(csv.text.split('\r\n')[0]).toBe('time,admin,action,target,details');
+        await AdminLog.create({ admin: admin.id, action: 'role', details: '=cmd|calc' });
+        const again = await request(app).get('/api/admin/logs/export?action=role').set(admin.auth).expect(200);
+        expect(again.text).toContain(`"'=cmd|calc"`); // spreadsheet formulas are neutralised with a leading quote
+        expect(again.text).not.toContain('"=cmd');
+        expect((await request(app).get('/api/admin/logs/export?action=role&from=not-a-date').set(admin.auth)).status).toBe(400);
+      });
+    });
+  });
+  describe('cookie sessions', () => {
+    const webOrigin = 'http://localhost:3000';
+    const cookieApp = createApp(webOrigin, { registerLimit: 100_000, loginLimit: 100_000, authLimit: 100_000, cookieAuth: { origin: webOrigin, sameSite: 'lax', secure: false } });
+
+    it('keeps the token out of the response body and in an httpOnly cookie that authenticates requests', async () => {
+      const res = await request(cookieApp).post('/api/auth/register').set('Origin', webOrigin)
+        .send({ name: 'Cookie', email: 'cookie@example.test', password: PASSWORD }).expect(201);
+      expect(res.body.token).toBe('cookie');
+      const set = (res.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('ludo_session='))!;
+      expect(set).toMatch(/HttpOnly/i);
+      expect(set).toMatch(/SameSite=Lax/i);
+      expect(set).toMatch(/Path=\//);
+      const cookie = set.split(';')[0];
+      expect(cookie.split('=')[1].split('.')).toHaveLength(3); // a real JWT, never exposed to page scripts
+
+      const me = await request(cookieApp).get('/api/users/me').set('Cookie', cookie).expect(200);
+      expect(me.body.name).toBe('Cookie');
+      // account security pages work with the cookie too
+      await request(cookieApp).get('/api/auth/security').set('Cookie', cookie).expect(200);
+    });
+
+    it('rejects cookie-authenticated writes that do not come from the web app (CSRF), but allows ones that do', async () => {
+      const login = await request(cookieApp).post('/api/auth/login').set('Origin', webOrigin).send({ email: 'cookie@example.test', password: PASSWORD }).expect(200);
+      const cookie = (login.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
+      const forged = await request(cookieApp).patch('/api/users/me').set('Cookie', cookie).set('Origin', 'https://evil.example.net').send({ name: 'Hacked' }).expect(403);
+      expect(forged.body.code).toBe('CSRF_REJECTED');
+      await request(cookieApp).patch('/api/users/me').set('Cookie', cookie).send({ name: 'Hacked' }).expect(403); // no Origin at all
+      expect((await request(cookieApp).get('/api/users/me').set('Cookie', cookie)).body.name).toBe('Cookie');
+      await request(cookieApp).patch('/api/users/me').set('Cookie', cookie).set('Origin', webOrigin).send({ name: 'Renamed' }).expect(200);
+    });
+
+    it('logout revokes the session and clears the cookie', async () => {
+      const login = await request(cookieApp).post('/api/auth/login').set('Origin', webOrigin).send({ email: 'cookie@example.test', password: PASSWORD }).expect(200);
+      const cookie = (login.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
+      const out = await request(cookieApp).post('/api/auth/logout').set('Cookie', cookie).set('Origin', webOrigin).expect(204);
+      expect((out.headers['set-cookie'] as unknown as string[])[0]).toMatch(/ludo_session=;.*Expires=Thu, 01 Jan 1970/);
+      await request(cookieApp).get('/api/users/me').set('Cookie', cookie).expect(401);
+    });
+
+    it('still honours explicit bearer tokens in cookie mode, and the plain app never sets a cookie', async () => {
+      const u = await signup('Bearer');
+      await request(cookieApp).get('/api/users/me').set(u.auth).expect(200);
+      const plain = await request(app).post('/api/auth/guest').send({}).expect(201);
+      expect(plain.headers['set-cookie']).toBeUndefined();
+      expect(plain.body.token).not.toBe('cookie');
+    });
+  });
+});

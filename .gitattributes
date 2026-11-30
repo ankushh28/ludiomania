@@ -1,0 +1,6 @@
+# Keep LF line endings everywhere so shell scripts and Dockerfiles work on the Linux server even if committed from Windows.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.pem binary

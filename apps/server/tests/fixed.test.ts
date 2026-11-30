@@ -1,0 +1,83 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { FinishedGame, RoomService } from '../src/rooms';
+
+const user = (id: string, online = true) => ({ id, name: id, avatar: 'avatar-1', online });
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let svc: RoomService;
+let finished: FinishedGame[];
+
+function make(opts: { graceSeconds?: number } = {}) {
+  finished = [];
+  svc = new RoomService({ toRoom: () => undefined }, {
+    turnSeconds: 0.05, graceSeconds: opts.graceSeconds ?? 5, botDelayMs: 1, quickFillMs: 1000, onFinish: (g) => void finished.push(g),
+  });
+  return svc;
+}
+afterEach(() => svc?.shutdown());
+
+describe('createFixed', () => {
+  it('seats everyone and waits until all players arrive', () => {
+    make();
+    const code = svc.createFixed([user('a'), user('b')], 'classic', 10_000);
+    expect(svc.view(code).status).toBe('waiting');
+    expect(svc.roomOf('a')).toBe(code);
+    expect(svc.roomOf('b')).toBe(code);
+    svc.join({ id: 'a', name: 'a', avatar: 'x' }, code);
+    expect(svc.view(code).status).toBe('waiting');
+    svc.join({ id: 'b', name: 'b', avatar: 'x' }, code);
+    expect(svc.view(code).status).toBe('playing');
+    expect(svc.gameOf(code)?.seats.map((s) => s.userId)).toEqual(['a', 'b']);
+  });
+
+  it('starts after the ready window even if nobody opened the room', async () => {
+    make();
+    const code = svc.createFixed([user('a'), user('b')], 'classic', 30);
+    await sleep(80);
+    expect(svc.view(code).status).toBe('playing');
+  });
+
+  it('refuses players who are already in a room, without leaving partial state', () => {
+    make();
+    svc.createFixed([user('a'), user('b')], 'classic', 10_000);
+    expect(() => svc.createFixed([user('c'), user('a')], 'classic', 10_000)).toThrow(/already in a room/);
+    expect(svc.roomOf('c')).toBeUndefined();
+  });
+
+  it('forfeits a player who stays offline past the grace period', async () => {
+    make({ graceSeconds: 0.05 });
+    const code = svc.createFixed([user('a'), user('ghost', false)], 'classic', 10);
+    await sleep(400);
+    expect(finished).toHaveLength(1);
+    expect(finished[0].code).toBe(code);
+    expect(finished[0].players.find((p) => p.userId === 'a')!.rank).toBe(1);
+    expect(finished[0].players.find((p) => p.userId === 'ghost')!.rank).toBe(2);
+  });
+
+  it('reports whether a user is in a running game', () => {
+    make();
+    const code = svc.createFixed([user('a'), user('b')], 'classic', 10_000);
+    expect(svc.isPlaying('a')).toBe(false);
+    svc.join({ id: 'a', name: 'a', avatar: 'x' }, code);
+    svc.join({ id: 'b', name: 'b', avatar: 'x' }, code);
+    expect(svc.isPlaying('a')).toBe(true);
+  });
+
+  it('lets a player start a new room after their previous game finished', () => {
+    make();
+    const code = svc.createFixed([user('a'), user('b')], 'classic', 10_000);
+    svc.join({ id: 'a', name: 'a', avatar: 'x' }, code);
+    svc.join({ id: 'b', name: 'b', avatar: 'x' }, code);
+    svc.leave('b'); // b abandons, the game ends and a is left sitting in the finished room
+    expect(svc.view(code).status).toBe('finished');
+    expect(svc.roomOf('a')).toBe(code);
+    const next = svc.create({ id: 'a', name: 'a', avatar: 'x' }, { maxPlayers: 2, mode: 'classic', isPrivate: true });
+    expect(next).not.toBe(code);
+    expect(svc.roomOf('a')).toBe(next);
+  });
+
+  it('still refuses players who are in an unfinished room', () => {
+    make();
+    svc.create({ id: 'c', name: 'c', avatar: 'x' }, { maxPlayers: 2, mode: 'classic', isPrivate: true });
+    expect(() => svc.create({ id: 'c', name: 'c', avatar: 'x' }, { maxPlayers: 2, mode: 'classic', isPrivate: true })).toThrow(/Leave your current room/);
+  });
+});

@@ -1,0 +1,60 @@
+# Ludomania (ludomania.in): project context
+
+Real-time multiplayer Ludo, public brand **Ludomania** (domain ludomania.in; the old working name "Ludo Star" is a third party's trademark, do not use it in UI or store listings; internal package names stay `@ludo/*`). This file is read automatically by Claude Code when it is opened in this folder.
+Read `docs/ROADMAP.md` for what is left to build and `README.md` for features, routes and setup.
+**Update this file and the roadmap at the end of every piece of work** (state, decisions, gotchas).
+
+## Stack and layout
+npm workspaces monorepo, TypeScript strict everywhere.
+- `packages/shared`: pure game engine (`engine.ts`, rules + bot AI, takes an injected RNG), board geometry (`board.ts`), socket protocol types (`protocol.ts`), catalog/store, rewards, achievements, season pass, tournament bracket logic. **No I/O. Both server and web import it.** Tests: vitest.
+- `apps/server`: Express + Socket.IO + Mongoose. `app.ts` (HTTP), `sockets.ts` (socket layer, talks only to a `RoomPort`), `rooms.ts` (in-memory `RoomService`: one room = one game, turn timers, bots, reconnect), `gateway.ts` (routes room commands to the node that owns the room; Redis optional), `lib/` (bus, rpc, presence, leader, nonce, cache, sanitize), `routes/`, `models/`, `tournaments.ts`, `results.ts`.
+- `apps/web`: Next.js 15 (app router) + React 19 + Tailwind + Framer Motion + Zustand + React Query. Game UI: `components/Board.tsx` (SVG board + token overlay), `GameScreen.tsx` (full game table, portrait + landscape), `app/room/[code]/page.tsx` (lobby view + game view).
+- Infra: `Dockerfile.server`, `Dockerfile.web`, `docker-compose.yml` (+ `docker-compose.scale.yml`, `deploy/nginx.conf`), `.github/workflows/ci.yml`.
+
+## Commands (run from repo root)
+```bash
+npm install
+npm run typecheck            # all workspaces
+npm test                     # shared + server (14 DB tests skip without Mongo)
+TEST_MONGODB_URI=mongodb://127.0.0.1:27018/ludo-itest npm test -w @ludo/server   # real-DB suite (WIPES that db)
+npm run dev:server           # needs MONGODB_URI, JWT_SECRET (>=16 chars), CLIENT_ORIGIN
+npm run dev:web              # needs NEXT_PUBLIC_API_URL (default http://localhost:4000)
+npm run build
+docker compose up --build    # see README; copy .env.example to .env first
+```
+Last verified state (2026-11-30, after Phase 2 part 2): typecheck clean, 90 shared + 152 server tests pass with `TEST_MONGODB_URI` set (without Mongo 26 of the server tests skip), production web build passes, security UI (2FA login, device list, sign out others) checked in the browser, `check:restart` crash-recovery script passes, local load test (40 bot games) clean.
+
+## Architecture rules (keep them)
+- **Server-authoritative.** Clients send intents (`game:roll`, `game:move`); the engine validates everything. Dice come from `crypto.randomInt`.
+- **Money-like changes are single atomic Mongo updates** guarded by balance/ownership/claimed flags (daily reward, store buy, spin, mission/season claims, tournament entry/prize/refund, achievements). Never read-then-write. Every coin/diamond movement writes a `Transaction`.
+- **Game state is snapshotted** (`lib/persistence.ts`, `GameSnapshot` model, debounced 250 ms, TTL 24 h) and restored on boot; a node with a stable `NODE_ID` reclaims its games, others adopt orphans. SIGTERM drains (`DRAIN_SECONDS`). See `docs/CONFIGURATION.md` for every env var (incl. `*_FILE` secrets).
+- **Roles and permissions** live in `packages/shared/src/permissions.ts` (user / moderator / admin); staff routes use `need('permission')` from `lib/guard.ts` behind the admin gate in `routes/admin.ts`. Never check `role === 'admin'` directly.
+- **Account security**: lockout counters are atomic (`lib/lockout.ts`), TOTP in `lib/totp.ts` (no dependency), sessions carry display metadata in `User.sessionMeta`; the web `api()` only signs the user out on error code `UNAUTHORIZED`, so wrong-password errors must use `INVALID_CREDENTIALS`.
+- **Browser security**: web CSP with per-request nonce lives in `apps/web/src/middleware.ts` (policy in `packages/shared/src/csp.ts`; any new third-party script/host must be added there, and the root layout reads the nonce so all pages are dynamic). Cookie sessions are opt-in (`COOKIE_AUTH`, `lib/cookies.ts`): the cookie is turned into a bearer header by middleware, so routes never read cookies directly. `api()` sends `credentials: 'include'` and no Authorization when the stored token is the placeholder `cookie`.
+- **API errors are `{ error, code }`** (`lib/errors.ts` catalogue; `HttpError(status, msg, code?)`).
+- **Rooms live in the memory of one node.** With `REDIS_URL` set, a directory in Redis maps room -> owner node and `gateway.ts` forwards commands over pub/sub RPC; Socket.IO Redis adapter fans events out. If a node dies its games are adopted from snapshots by another node. Tournaments run on one elected leader.
+- User text goes through `lib/sanitize.ts` (strips `<>`/control/bidi chars; React escapes on output, do not HTML-encode).
+- Social login uses server-issued one-time nonces; JWT is HS256-only; sessions are revocable (stored in `User.sessions`).
+- Shared types live in `packages/shared`; add protocol changes there first, then server, then web.
+- Add tests with every change. Pure logic goes in `packages/shared` with unit tests; DB behaviour gets a case in `apps/server/tests/integration.test.ts`.
+
+## Environment / tooling gotchas (Windows, Git Bash)
+- The repo path may be long; always `cd` to the repo root with an absolute path before commands (shell cwd drifts between calls).
+- Shell heredocs with quotes/backslashes often break. Write helper scripts with the file tool, then run them. When writing code that needs `\uXXXX` characters, build them from numeric code points (the file tool turns `\u` escapes into raw characters).
+- Real MongoDB 7.0 is installed (`C:\Program Files\MongoDB\Server\7.0\bin\mongod.exe`). For tests/e2e run a throwaway `mongod --dbpath <tmp> --port 27018`; do not touch the user's `MongoDB` service or data.
+- Do not run `next dev` and `next build` at the same time (shared `.next`); after deleting a route delete `.next`.
+- `next dev` hot reload can show a transient "Invalid or unexpected token" chunk error: hard reload.
+- In the in-app browser, a hidden page freezes Framer Motion animations (content looks blank at opacity 0); popups are blocked; wait max 10s per wait call.
+- `createApp` takes `registerLimit`, `loginLimit`, `authLimit` so tests can raise the per-IP limits (the real-DB suite does). Auth rate limit is 60 requests / 15 min / IP, so load tests from one machine are capped at ~60 guests.
+- Docker: the daemon was not running on the dev machine when this was built, so **the Docker images and compose files have never been built in this environment** (only their install/build steps were reproduced). The user did run `docker compose up` and hit an "Application error: a client-side exception" in the browser that could not be reproduced; the console error is still needed.
+- Never leave test servers running (ports 3000/3100/4000/27018); stop what you start.
+- In production mode the server rejects a JWT_SECRET under 32 chars or starting with `change-me` (so `.env.example` must be edited before `docker compose up`).
+- Ops endpoints: `/health`, `/ready`, `/metrics` (optional `METRICS_TOKEN`), `/api/client-errors`; every response has `X-Request-Id`.
+
+## Current state
+Built and tested: engine (classic + master mode, stalemate rule), bots, rooms/reconnect/AFK/spectators/chat/emoji, guest/email/Google/Apple auth, friends + invites + presence, reports + admin dashboard (reports, users, tournaments, season, matches, logs), store/inventory/lucky spin/missions/daily reward/achievements/season pass/tournaments, Redis scaling layer, Ludo-Star-style game screen (portrait + landscape).
+Phase 1 of the roadmap is done except what needs outside access: observability, error codes, loading states, game-state persistence + graceful drain, `*_FILE` secrets, load-test script, monitoring files, CI (test + coverage, e2e, docker). Still unverified: Docker images/compose/monitoring profile never built (daemon not running here), CI never run on GitHub, real multi-node Redis load test, and the user's Docker browser "client-side exception" (needs their console error).
+Phase 2 part 2 (2026-11-30): nonce CSP, API CSP, cookie sessions + CSRF/ws origin checks (verified live in the browser: no CSP violations, game playable, token not visible to JS). Phase 2 part 1 (2026-11-30): sessions list, change password, TOTP 2FA, lockout and throttles, staff roles + audit export. Needs outside input: email verification/reset (email provider). Deploy guide for non-experts: `docs/DEPLOY.md` (GitHub push, AWS EC2 Mumbai, Elastic IP, DNS for ludomania.in / www / api, Docker + Caddy HTTPS via `docker-compose.prod.yml`, backups with `deploy/backup.sh`; Docker path never run end to end). Brand + site (2026-11-30): logo generated by `python brand/build-logo.py` (SVGs in `brand/` and `apps/web/public/brand`, `apps/web/src/lib/brand.ts`, favicon `app/icon.svg`); public identity constants in `apps/web/src/lib/site.ts` (support email `support@ludomania.in` must exist); server-rendered landing in `components/landing.tsx` + `components/Home.tsx` (signed-out visitors see it, signed-in players see the lobby); pages /about /privacy /terms /contact in `app/(info)`; robots, sitemap, manifest, Open Graph image. Legal text is a plain-language draft that needs a lawyer. Mobile: the user wants a real native app (React Native/Expo, `apps/mobile`, reusing `packages/shared` and the same API), not built yet. Not built: see `docs/ROADMAP.md`.
+
+## Product decisions already made
+Premium season pass and level skips are bought with diamonds (no real-money payments yet). Games under 10 moves do not count toward achievements. Tournaments are single elimination, 1v1 rooms, prize pool 60/25/7.5/7.5, run on one leader node. Finished-token slots, yard layout and board rotation (your colour bottom-left) are specified and tested in `packages/shared/tests/board.test.ts`.

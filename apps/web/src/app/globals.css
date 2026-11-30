@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+body { @apply min-h-dvh text-slate-900 dark:text-slate-100; background: radial-gradient(1200px 600px at 10% -10%, #c7d2fe 0%, transparent 60%), radial-gradient(900px 500px at 100% 0%, #fbcfe8 0%, transparent 55%), #f8fafc; }
+.dark body { background: radial-gradient(1200px 600px at 10% -10%, #312e81 0%, transparent 60%), radial-gradient(900px 500px at 100% 0%, #831843 0%, transparent 55%), #0b1020; }
+.glass { @apply rounded-3xl border border-white/30 bg-white/60 shadow-xl backdrop-blur-xl dark:border-white/10 dark:bg-white/5; }
+.btn { @apply inline-flex items-center justify-center rounded-2xl px-5 py-3 font-bold text-white shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50; background: linear-gradient(135deg, #6366f1, #ec4899); }
+.btn-ghost { @apply inline-flex items-center justify-center rounded-2xl border border-slate-300/60 bg-white/50 px-5 py-3 font-semibold shadow transition hover:bg-white/80 dark:border-white/10 dark:bg-white/10 dark:hover:bg-white/20; }
+.input { @apply w-full rounded-2xl border border-slate-300/70 bg-white/70 px-4 py-3 outline-none ring-indigo-400 focus:ring-2 dark:border-white/10 dark:bg-white/10; }
+@media (orientation: landscape) and (max-height: 520px) { .landscape-row { flex-direction: row; } }
+
+/* Game board size: in portrait it fills the width but leaves room for the controls below; in a wide window it is sized by height. */
+.board-box { width: 100%; max-width: min(100%, calc(100dvh - 300px)); min-width: min(100%, 280px); margin-inline: auto; }
+/* ...but never so wide that the two side columns (seats, dice, emoji/chat) are squeezed: they need about 200px each. */
+@media (min-aspect-ratio: 5/4) { .board-box { width: min(calc(100dvh - 24px), 760px, calc(100vw - 400px)); max-width: none; min-width: 0; } }

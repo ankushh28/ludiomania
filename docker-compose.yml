@@ -1,0 +1,64 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+  server:
+    build: { context: ., dockerfile: Dockerfile.server }
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/ludo
+      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
+    depends_on:
+      mongo: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["4000:4000"]
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args: { NEXT_PUBLIC_API_URL: "${PUBLIC_API_URL:-http://localhost:4000}" }
+    restart: unless-stopped
+    depends_on:
+      server: { condition: service_healthy }
+    ports: ["3000:3000"]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: ['monitoring']
+    volumes:
+      - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports: ['9090:9090']
+    depends_on: [server]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    profiles: ['monitoring']
+    environment:
+      GF_SERVER_HTTP_PORT: '3001'
+    ports: ['3001:3001']
+    depends_on: [prometheus]
+
+volumes:
+  mongo-data:
+
+# Optional monitoring stack: `docker compose --profile monitoring up` (Prometheus :9090, Grafana :3001).
+# Import deploy/monitoring/grafana-dashboard.json in Grafana and add Prometheus (http://prometheus:9090) as a data source.
+# Not yet run in this environment.

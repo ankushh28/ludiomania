@@ -1,0 +1,46 @@
+# Alert rules. Metric names come from apps/server (prom-client defaults + the ludo_* gauges). Thresholds are starting
+# points: tune them against real traffic. These files have not been loaded into a live Prometheus yet.
+groups:
+  - name: ludo
+    rules:
+      - alert: LudoServerDown
+        expr: up{job="ludo-server"} == 0
+        for: 1m
+        labels: { severity: page }
+        annotations: { summary: "Ludo server {{ $labels.instance }} is not responding to scrapes" }
+
+      - alert: LudoHighErrorRate
+        expr: sum(rate(http_request_duration_seconds_count{status=~"5.."}[5m])) / sum(rate(http_request_duration_seconds_count[5m])) > 0.02
+        for: 5m
+        labels: { severity: page }
+        annotations: { summary: "More than 2% of API requests are failing with 5xx" }
+
+      - alert: LudoSlowRequests
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: warn }
+        annotations: { summary: "API p95 latency is above 1s" }
+
+      - alert: LudoClientCrashSpike
+        expr: rate(client_errors_total[10m]) > 0.5
+        for: 10m
+        labels: { severity: warn }
+        annotations: { summary: "Browsers are reporting many client-side crashes (check the latest web deploy)" }
+
+      - alert: LudoNodeDraining
+        expr: ludo_draining == 1
+        for: 10m
+        labels: { severity: warn }
+        annotations: { summary: "{{ $labels.instance }} has been draining for 10 minutes (stuck shutdown?)" }
+
+      - alert: LudoEventLoopLag
+        expr: nodejs_eventloop_lag_p99_seconds > 0.2
+        for: 5m
+        labels: { severity: warn }
+        annotations: { summary: "Node event loop lag p99 above 200ms: the node is saturated" }
+
+      - alert: LudoMemoryHigh
+        expr: process_resident_memory_bytes > 1.5e9
+        for: 10m
+        labels: { severity: warn }
+        annotations: { summary: "Server memory above 1.5 GB" }

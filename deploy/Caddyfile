@@ -1,0 +1,16 @@
+# Caddy gets and renews free HTTPS certificates by itself and passes websockets through.
+# WEB_DOMAIN = ludomania.in (the website), API_DOMAIN = api.ludomania.in (the game server).
+{$WEB_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+# People who type www.ludomania.in are sent to ludomania.in
+www.{$WEB_DOMAIN} {
+	redir https://{$WEB_DOMAIN}{uri} permanent
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy server:4000
+}

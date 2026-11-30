@@ -1,0 +1,22 @@
+# Production add-on: puts HTTPS in front and hides the app ports from the internet.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Needs Docker Compose 2.24 or newer (for "!reset"). Not yet run end to end in the build environment.
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN:?set WEB_DOMAIN in .env}
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [web, server]
+  server:
+    ports: !reset []
+  web:
+    ports: !reset []
+
+volumes:
+  caddy-data:
