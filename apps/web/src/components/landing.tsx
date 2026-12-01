@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SITE } from '@/lib/site';
 import { SiteFooter } from '@/components/SiteFooter';
+import { GUIDES } from '@/lib/guides';
 
 /** Left side of the landing page, next to the sign-in card. Server component: part of the HTML that search engines read. */
 export function Hero() {
@@ -8,9 +9,8 @@ export function Hero() {
     <div className="space-y-5">
       <p className="inline-block rounded-full bg-white/60 px-3 py-1 text-xs font-bold uppercase tracking-widest dark:bg-white/10">Free online Ludo</p>
       <h1 className="text-4xl font-black leading-tight sm:text-5xl">
-        {SITE.tagline.split('. ').map((w, i, all) => (
-          <span key={w} className="block bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-orange-400 bg-clip-text text-transparent">{w}{i < all.length - 1 ? '.' : ''}</span>
-        ))}
+        <span className="block bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-orange-400 bg-clip-text text-transparent">Play Ludo Online Free</span>
+        <span className="mt-1 block text-2xl font-extrabold opacity-90 sm:text-3xl">{SITE.tagline}</span>
       </h1>
       <p className="max-w-xl text-lg opacity-85">
         Play the classic board game with friends or the computer. Create a private room in one tap, jump into a quick match, climb the
@@ -43,7 +43,7 @@ const STEPS = [
   ['Get all four home', 'Reach the centre with an exact roll. The first player to bring all four tokens home wins, and the others keep racing for second and third.'],
 ] as const;
 
-const FAQ = [
+export const FAQ = [
   ['Is Ludomania free?', 'Yes. Playing is free. Coins and diamonds are in-game items you earn by playing; they have no cash value and cannot be bought or sold for money.'],
   ['Is this a gambling or real-money game?', 'No. There is no betting, no deposits and no cash prizes. Tournament prizes are in-game coins only.'],
   ['What is Master mode?', 'In Master mode a player must capture at least one opponent token before any of their tokens may enter the home column. It makes games longer and more tactical.'],
@@ -83,6 +83,20 @@ export function LandingSections() {
         <p className="mt-4 text-center text-sm opacity-75">Rolling three sixes in a row loses your turn. If no move is possible, the turn passes.</p>
       </section>
 
+      <section aria-labelledby="learn" className="mt-20">
+        <h2 id="learn" className="mb-6 text-center text-3xl font-extrabold">Learn Ludo</h2>
+        <ul className="grid gap-4 md:grid-cols-3">
+          {GUIDES.map((g) => (
+            <li key={g.slug}>
+              <Link href={`/${g.slug}`} className="glass block h-full space-y-1 p-5 transition hover:-translate-y-1">
+                <h3 className="font-bold">{g.title}</h3>
+                <p className="text-sm opacity-80">{g.description}</p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section aria-labelledby="faq" className="mx-auto mt-20 max-w-3xl">
         <h2 id="faq" className="mb-6 text-center text-3xl font-extrabold">Questions</h2>
         <div className="space-y-3">
@@ -105,9 +119,3 @@ export function LandingSections() {
     </>
   );
 }
-
-export const faqJsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
-};

@@ -1,0 +1,14 @@
+# Ludomania
+
+> Ludomania (https://ludomania.in) is a free online multiplayer Ludo game that runs in the browser. Play quick matches, private rooms with friends, or practice against the computer. No download, no real-money gambling.
+
+## Guides
+- [Play Ludo online](https://ludomania.in/play-ludo-online): ways to play, features and fair-play design
+- [How to play Ludo](https://ludomania.in/how-to-play-ludo): complete rules
+- [Ludo strategy tips](https://ludomania.in/ludo-strategy-tips): ten tips to win more games
+- [Play Ludo with friends](https://ludomania.in/play-ludo-with-friends): private rooms and invites
+- [Ludo Master mode](https://ludomania.in/ludo-master-mode): the capture-first variation
+
+## Other
+- [About](https://ludomania.in/about)
+- [Contact](https://ludomania.in/contact)

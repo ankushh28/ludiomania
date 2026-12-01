@@ -8,7 +8,7 @@ import { useAuth } from '@/store/auth';
 import { useSettings } from '@/store/settings';
 import { useGame } from '@/store/game';
 import { play } from '@/lib/sound';
-import { Logo } from '@/components/Logo';
+import { Logo, LogoMark } from '@/components/Logo';
 
 const LINKS = [
   { href: '/tournaments', label: 'Tournaments' },
@@ -42,7 +42,10 @@ export function TopBar() {
   return (
     <header className="glass relative z-30 mb-4 px-4 py-3">
       <div className="flex items-center justify-between gap-3">
-        <Link href="/" aria-label="Ludomania home" className="shrink-0" onClick={() => play('click')}><Logo height={34} /></Link>
+        <Link href="/" aria-label="Ludomania home" className="shrink-0" onClick={() => play('click')}>
+          <span className="hidden sm:inline-flex"><Logo height={34} /></span>
+          <LogoMark size={36} className="sm:hidden" />
+        </Link>
         <nav aria-label="Main" className="hidden items-center gap-4 text-sm font-semibold lg:flex">
           {links.map((l) => (
             <Link key={l.href} href={l.href} aria-current={pathname === l.href ? 'page' : undefined}

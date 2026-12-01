@@ -9,7 +9,16 @@ export const metadata: Metadata = {
   applicationName: SITE.name,
   title: { default: `${SITE.name}: Play Ludo Online`, template: `%s | ${SITE.name}` },
   description: SITE.description,
-  openGraph: { type: 'website', siteName: SITE.name, title: `${SITE.name}: ${SITE.tagline}`, description: SITE.description, url: '/' },
+  keywords: ['ludo online', 'play ludo online', 'ludo with friends', 'free ludo game', 'multiplayer ludo', 'ludo board game', 'ludo vs computer', 'ludo tournaments'],
+  authors: [{ name: SITE.name, url: SITE.url }],
+  creator: SITE.name,
+  publisher: SITE.name,
+  category: 'games',
+  formatDetection: { telephone: false, email: false, address: false },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } },
+  // Search Console / Bing Webmaster verification codes: set these env vars at build time (see docs/SEO.md).
+  verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION, other: process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION ? { 'msvalidate.01': process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION } : undefined },
+  openGraph: { type: 'website', siteName: SITE.name, locale: 'en_IN', title: `${SITE.name}: ${SITE.tagline}`, description: SITE.description, url: '/' },
   twitter: { card: 'summary_large_image', title: `${SITE.name}: ${SITE.tagline}`, description: SITE.description },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0b1020' };

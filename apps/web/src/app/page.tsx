@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { Home } from '@/components/Home';
-import { Hero, LandingSections, faqJsonLd } from '@/components/landing';
+import { Hero, LandingSections, FAQ } from '@/components/landing';
+import { faqLd, gameLd, graph, ldString, organizationLd, websiteLd } from '@/lib/seo';
 import { SITE } from '@/lib/site';
 
 export const metadata: Metadata = {
-  title: { absolute: `${SITE.name}: Play Ludo Online Free with Friends` },
+  title: { absolute: `${SITE.name}: Play Ludo Online Free with Friends or Computer` },
   description: SITE.description,
   alternates: { canonical: '/' },
 };
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldString(graph(organizationLd, websiteLd, gameLd, faqLd(FAQ))) }} />
       <Home hero={<Hero />} sections={<LandingSections />} />
     </>
   );
