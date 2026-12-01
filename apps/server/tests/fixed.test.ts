@@ -81,3 +81,21 @@ describe('createFixed', () => {
     expect(() => svc.create({ id: 'c', name: 'c', avatar: 'x' }, { maxPlayers: 2, mode: 'classic', isPrivate: true })).toThrow(/Leave your current room/);
   });
 });
+
+describe('releasing a player who is done while the game goes on', () => {
+  it('lets a player who already finished (took a rank) start a new room', () => {
+    make();
+    const code = svc.createFixed([user('a'), user('b'), user('c')], 'classic', 10_000);
+    for (const id of ['a', 'b', 'c']) svc.join({ id, name: id, avatar: 'x' }, code);
+    expect(svc.view(code).status).toBe('playing');
+    const g = svc.gameOf(code)!;
+    // Player "a" has brought all tokens home and is ranked; b and c are still playing.
+    g.rankings.push(g.seats.find((s) => s.userId === 'a')!.color);
+    // A player still in the game is refused...
+    expect(() => svc.create({ id: 'b', name: 'b', avatar: 'x' }, { maxPlayers: 2, mode: 'classic', isPrivate: true })).toThrow(/Leave your current room/);
+    // ...but the one who finished can go on to another room.
+    const next = svc.create({ id: 'a', name: 'a', avatar: 'x' }, { maxPlayers: 2, mode: 'classic', isPrivate: true });
+    expect(svc.roomOf('a')).toBe(next);
+    expect(svc.roomOf('b')).toBe(code);
+  });
+});

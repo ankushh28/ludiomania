@@ -42,6 +42,12 @@ let queue: GameEvent[] = [];
 let running = false;
 let diceKey = 0;
 
+/** The colour the signed-in user plays, if any (used to pick "you got cut" vs "you cut" sounds). */
+const myColor = (): Color | null => {
+  const id = useAuth.getState().user?.id;
+  return useGame.getState().room?.members.find((m) => m.userId === id)?.color ?? null;
+};
+
 const clone = (t: Tokens): Tokens => JSON.parse(JSON.stringify(t));
 
 async function run() {
@@ -58,6 +64,8 @@ async function run() {
         useGame.setState({ rolling: true, dice: { color: ev.color, value: ev.value, key: ++diceKey } });
         await sleep(750);
         useGame.setState({ rolling: false });
+        if (ev.value === 6) play('six');
+        else if (ev.value === 1 && ev.color === myColor()) play('one');
         break;
       case 'moved': {
         const shown = clone(s.shown);
@@ -66,7 +74,7 @@ async function run() {
           toks[ev.token] = 0;
           shown[ev.color] = toks;
           useGame.setState({ shown });
-          play('step');
+          play('enter');
           await sleep(260);
         } else {
           for (let p = ev.from + 1; p <= ev.to; p++) {
@@ -80,7 +88,7 @@ async function run() {
         break;
       }
       case 'cut': {
-        play('cut');
+        play(ev.color === myColor() ? 'gotCut' : 'cut');
         vibrate([60, 40, 60]);
         useGame.setState({ cutFlash: { color: ev.color, token: ev.token, key: ++diceKey } });
         await sleep(450);
@@ -95,6 +103,8 @@ async function run() {
         await sleep(300);
         break;
       case 'skipped':
+        if (ev.reason === 'three-sixes') play('threeSixes');
+        else if (ev.color === myColor()) play('skip');
         await sleep(450);
         break;
       case 'gameOver':

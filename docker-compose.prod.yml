@@ -13,6 +13,9 @@ services:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
     depends_on: [web, server]
+  # Small servers (1 to 2 GB): stop MongoDB from taking half of all memory for its cache.
+  mongo:
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
   server:
     ports: !reset []
   web:

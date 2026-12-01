@@ -143,10 +143,18 @@ export class RoomService {
     if (r?.spectators.delete(userId)) this.broadcastRoom(r);
   }
 
-  /** Frees a player whose previous game is over, so they can create or join another room. */
+  /**
+   * Frees a player whose part in the previous game is over, so they can create or join another room: the whole game is
+   * finished, or they already finished (took a rank) or were dropped while the others play on.
+   */
   releaseFinished(userId: string) {
     const code = this.userRoom.get(userId);
-    if (code && this.rooms.get(code)?.status === 'finished') this.leave(userId);
+    const r = code ? this.rooms.get(code) : undefined;
+    if (!code || !r) return;
+    const color = this.memberOf(r, userId)?.color;
+    const g = r.game;
+    const done = r.status === 'finished' || (r.status === 'playing' && !!g && !!color && (g.rankings.includes(color) || g.out.includes(color)));
+    if (done) this.leave(userId);
   }
 
   roomOf(userId: string): string | undefined {

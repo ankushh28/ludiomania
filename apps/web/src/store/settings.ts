@@ -4,6 +4,8 @@ import { persist } from 'zustand/middleware';
 interface SettingsState {
   theme: 'light' | 'dark';
   sfx: boolean;
+  /** Funny voice and horn sounds for game moments (otherwise plain beeps). */
+  memeSounds: boolean;
   music: boolean;
   volume: number;
   vibration: boolean;
@@ -17,6 +19,7 @@ export const useSettings = create<SettingsState>()(
     (set) => ({
       theme: 'dark',
       sfx: true,
+      memeSounds: true,
       music: false,
       volume: 0.6,
       vibration: true,
