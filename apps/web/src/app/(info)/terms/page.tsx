@@ -47,9 +47,6 @@ export default function Terms() {
 
       <h2>10. Changes and law</h2>
       <p>We may update these terms. The date above will change and, for important changes, we will tell you in the game. If you keep playing after a change, you accept it. These terms are governed by the laws of India, unless your local consumer law says otherwise.</p>
-
-      <h2>11. Contact</h2>
-      <p><a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a></p>
     </>
   );
 }

@@ -113,7 +113,6 @@ export function LandingSections() {
         <h2 className="text-3xl font-extrabold">Ready to roll?</h2>
         <p className="opacity-80">Create a free guest game in one tap, no sign-up needed.</p>
         <a href="#play" className="btn">Play now</a>
-        <p className="text-xs opacity-60">Questions? <Link className="underline" href="/contact">Contact us</Link> at {SITE.supportEmail}</p>
       </section>
       <SiteFooter />
     </>

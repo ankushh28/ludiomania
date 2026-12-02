@@ -9,8 +9,6 @@ export const organizationLd = {
   name: SITE.name,
   url: SITE.url,
   logo: { '@type': 'ImageObject', url: `${SITE.url}/brand/ludomania-mark.svg` },
-  email: SITE.supportEmail,
-  contactPoint: [{ '@type': 'ContactPoint', contactType: 'customer support', email: SITE.supportEmail, availableLanguage: ['en'] }],
 };
 
 export const websiteLd = {

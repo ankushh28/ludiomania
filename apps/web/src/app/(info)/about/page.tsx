@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { SITE } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'About', description: `What ${SITE.name} is and how it keeps games fair.`, alternates: { canonical: '/about' } };
@@ -18,8 +17,6 @@ export default function About() {
       </ul>
       <h2>Modes</h2>
       <p>Play <b>Classic</b> Ludo, or <b>Master</b> mode, where you must capture an opponent before you can enter your home column. Play with 2, 3 or 4 players, in a private room with friends, a quick match, or against the computer.</p>
-      <h2>Get in touch</h2>
-      <p>Questions, ideas or problems? Visit our <Link href="/contact">contact page</Link> or write to {SITE.supportEmail}.</p>
     </>
   );
 }

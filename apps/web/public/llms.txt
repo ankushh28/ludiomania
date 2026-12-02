@@ -11,4 +11,3 @@
 
 ## Other
 - [About](https://ludomania.in/about)
-- [Contact](https://ludomania.in/contact)

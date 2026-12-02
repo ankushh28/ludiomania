@@ -101,11 +101,7 @@ export function Lobby() {
   };
   const s = () => getSocket()!;
   const quick = () => run(async () => (await request<{ code: string }>((cb) => s().emit('room:quick', { maxPlayers: players, mode }, cb))).code);
-  const vsComputer = () => run(async () => {
-    const { code: c } = await request<{ code: string }>((cb) => s().emit('room:create', { maxPlayers: players, mode, isPrivate: true }, cb));
-    await request((cb) => s().emit('room:start', { fillWithBots: true }, cb));
-    return c;
-  });
+  const vsComputer = () => run(async () => (await request<{ code: string }>((cb) => s().emit('room:practice', { maxPlayers: players, mode }, cb))).code);
   const privateRoom = () => run(async () => (await request<{ code: string }>((cb) => s().emit('room:create', { maxPlayers: players, mode, isPrivate: true }, cb))).code);
   const join = () => run(async () => { await request((cb) => s().emit('room:join', { code: code.trim() }, cb)); });
   const spectate = () => run(async () => { await request((cb) => s().emit('room:spectate', { code: code.trim() }, cb)); });

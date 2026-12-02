@@ -65,6 +65,8 @@ export interface ClientToServer {
   'room:join': (p: { code: string }, cb: (r: Ack) => void) => void;
   'room:spectate': (p: { code: string }, cb: (r: Ack) => void) => void;
   'room:quick': (p: { maxPlayers: number; mode: GameMode }, cb: (r: Ack<{ code: string }>) => void) => void;
+  /** Practice game: a private room, already started, with bots in every other seat. Either fully succeeds or leaves nothing behind. */
+  'room:practice': (p: { maxPlayers: number; mode: GameMode }, cb: (r: Ack<{ code: string }>) => void) => void;
   'room:addBot': (cb: (r: Ack) => void) => void;
   'room:start': (p: { fillWithBots: boolean }, cb: (r: Ack) => void) => void;
   'room:leave': (cb: (r: Ack) => void) => void;

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Logo } from '@/components/Logo';
 import { SiteFooter } from '@/components/SiteFooter';
 
-/** Shell for the public information pages: About, Privacy, Terms, Contact. */
+/** Shell for the public information pages: About, Privacy and Terms. */
 export default function InfoLayout({ children }: { children: React.ReactNode }) {
   return (
     <>

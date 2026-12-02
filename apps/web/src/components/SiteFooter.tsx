@@ -12,7 +12,6 @@ export function SiteFooter() {
           <Link href="/about" className="hover:opacity-100">About</Link>
           <Link href="/privacy" className="hover:opacity-100">Privacy Policy</Link>
           <Link href="/terms" className="hover:opacity-100">Terms of Use</Link>
-          <Link href="/contact" className="hover:opacity-100">Contact</Link>
         </nav>
       </div>
       <nav aria-label="Ludo guides" className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-semibold opacity-70">

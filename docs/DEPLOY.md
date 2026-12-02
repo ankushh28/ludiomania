@@ -293,9 +293,6 @@ cd ~/ludomania
 docker compose exec -T mongo mongorestore --archive --gzip --drop < backups/ludo-DATE-TIME.gz
 ```
 
-### The `support@ludomania.in` email
-The legal pages tell people to write there, so make it exist. Easiest: **email forwarding** at the place you bought the domain, forwarding `support@ludomania.in` to your Gmail. To use another address, change `supportEmail` in `apps/web/src/lib/site.ts`, push, and update the server.
-
 ### Watch the site
 - Free alerts: https://uptimerobot.com monitors for `https://ludomania.in` and `https://api.ludomania.in/ready`.
 - Logs: `docker compose logs --tail 100 server` (also `web`, `caddy`).
@@ -324,7 +321,6 @@ The legal pages tell people to write there, so make it exist. Easiest: **email f
 - [ ] The site, `www` and `api.ludomania.in/ready` all open with a padlock; you played a game on your phone.
 - [ ] Admin account has two-factor on and recovery codes saved.
 - [ ] A backup ran and you tested a restore.
-- [ ] `support@ludomania.in` receives mail.
 - [ ] A lawyer has read `/privacy` and `/terms` (they are plain-language drafts that match what the app does).
 - [ ] AWS account: multi-factor on for the root user, and a monthly budget alert set (Billing → Budgets).
 - [ ] Not built yet, so be honest with players: password reset by email and email verification.

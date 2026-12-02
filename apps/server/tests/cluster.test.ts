@@ -131,6 +131,22 @@ describe('two-node cluster', () => {
     expect((await emit(again, 'room:leave')).ok).toBe(true);
   });
 
+  it('starts a practice game in one step, with bots in every other seat', async () => {
+    const gina = await client(nodes.A, 'gina');
+    const state = waitFor<GameState>(gina, 'game:state');
+    const { code } = await emit<{ code: string }>(gina, 'room:practice', { maxPlayers: 4, mode: 'classic' });
+    const view = nodes.A.system.rooms.view(code);
+    expect(view.status).toBe('playing');
+    expect(view.isPrivate).toBe(true);
+    expect(view.members.filter((m) => m.isBot)).toHaveLength(3);
+    expect((await state).seats).toHaveLength(4);
+    // while that game runs, a second practice game is refused and leaves no extra room behind
+    const before = nodes.A.system.rooms.codes().length;
+    expect((await emit(gina, 'room:practice', { maxPlayers: 2, mode: 'classic' })).error).toMatch(/Leave your current room/);
+    expect(nodes.A.system.rooms.codes()).toHaveLength(before);
+    expect((await emit(gina, 'room:leave')).ok).toBe(true);
+  });
+
   it('refuses to create a second room while seated in an active one on another node', async () => {
     const frank = await client(nodes.A, 'frank');
     await emit(frank, 'room:create', { maxPlayers: 2, mode: 'classic', isPrivate: true });

@@ -13,6 +13,7 @@ export interface RoomPort {
   spectate(user: RoomUser, code: string): Promise<Snapshot>;
   unspectate(userId: string, code: string): Promise<void>;
   quick(user: RoomUser, opts: { maxPlayers: number; mode: GameMode }): Promise<string>;
+  practice(user: RoomUser, opts: { maxPlayers: number; mode: GameMode }): Promise<Snapshot>;
   addBot(userId: string): Promise<void>;
   start(userId: string, fillWithBots: boolean): Promise<void>;
   leave(userId: string): Promise<void>;
@@ -203,6 +204,20 @@ export class RoomGateway implements RoomPort {
     const code = this.local.createQuick(user, opts);
     await this.settle();
     return code;
+  }
+
+  /** A private room that starts at once with bots in the other seats. If starting fails the room is removed again, so the player is never stuck in a half-made room. */
+  async practice(user: RoomUser, opts: { maxPlayers: number; mode: GameMode }) {
+    await this.create(user, { ...opts, isPrivate: true });
+    try {
+      await this.start(user.id, true);
+      const snap = await this.reconnect(user.id);
+      if (!snap) throw new RoomError('Could not start the practice game');
+      return snap;
+    } catch (e) {
+      await this.leave(user.id).catch(() => undefined);
+      throw e;
+    }
   }
 
   private async onOwner<T>(userId: string, method: string, ...args: unknown[]): Promise<T> {

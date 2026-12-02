@@ -24,7 +24,7 @@ Items marked **(needs you)** require external accounts/credentials or a product 
 - [ ] Third-party security review / pen-test checklist; dependency policy (renovate/dependabot).
 
 ## Phase 3: Remaining product features
-- [ ] Static pages: About, Privacy, Terms, Support/contact (+ support ticket form).
+- [x] Static pages: About, Privacy, Terms (2026-12-02). There is deliberately no support email or contact page: users reach their data through in-app export and deletion.
 - [ ] Notifications center (in-app, persisted) + announcements from admin + push via Firebase Cloud Messaging **(needs you: Firebase project)**.
 - [ ] Avatar/profile images via Cloudinary upload (signed, size/type limited) **(needs you: Cloudinary)**; avatar store; frames already exist.
 - [ ] Wallet and real-money payments (Stripe/Google Play/App Store IAP), receipts, refunds, fraud checks, tax fields; bundles, offers, limited-time items, gifting **(needs you: provider + legal)**.

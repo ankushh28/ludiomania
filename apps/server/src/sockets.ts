@@ -143,6 +143,11 @@ export function attachSockets(
       void socket.join(code);
       return { code };
     }));
+    on('room:practice', handle(schemas.quick.parse, async (p) => {
+      const snap = await rooms.practice(user, p);
+      enter(snap);
+      return { code: snap.code };
+    }));
     on('room:addBot', handle(none, () => rooms.addBot(user.id)));
     on('room:start', handle(schemas.start.parse, (p) => rooms.start(user.id, p.fillWithBots)));
     on('room:leave', handle(none, async () => {

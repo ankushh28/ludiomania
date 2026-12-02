@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { SITE } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'Privacy Policy', description: `What ${SITE.name} collects, why, and the choices you have.`, alternates: { canonical: '/privacy' } };
@@ -26,7 +25,6 @@ export default function Privacy() {
         <li>To run the game: sign you in, seat you at a table, keep scores, coins and rewards correct.</li>
         <li>To keep the community safe: handle reports, stop cheating and abuse, and limit repeated sign-in attempts.</li>
         <li>To keep the service reliable and secure: fix errors, detect attacks and measure load.</li>
-        <li>To reply when you contact us.</li>
       </ul>
 
       <h2>Cookies and local storage</h2>
@@ -46,7 +44,7 @@ export default function Privacy() {
       <h2>Your choices</h2>
       <ul>
         <li>Change your name and avatar any time in your profile. Sign out other devices and change your password there too.</li>
-        <li>Ask us for a copy of your data, to correct it, or to delete your account, by writing from your account email to <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a>. We reply within 30 days.</li>
+        <li>Download a copy of your data, or delete your account, in <b>Profile</b> under <b>Account and data</b>. Deleting removes your name, email and sign-in details straight away; see “How long we keep it”.</li>
         <li>You can stop using the service at any time.</li>
       </ul>
 
@@ -58,9 +56,6 @@ export default function Privacy() {
 
       <h2>Changes</h2>
       <p>If we change this policy in a meaningful way we will update the date above and, where it matters, tell you inside the game.</p>
-
-      <h2>Contact</h2>
-      <p>Questions or complaints about your data: <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a> or the <Link href="/contact">contact page</Link>.</p>
     </>
   );
 }
