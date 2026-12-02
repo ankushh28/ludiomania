@@ -50,3 +50,9 @@ body { @apply min-h-dvh text-slate-900 dark:text-slate-100; background: radial-g
 .dice-hop .dice-shadow { animation: dice-shade 640ms ease-out; }
 @keyframes dice-shade { 35% { transform: translateX(-50%) scale(.55); opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .dice-hop, .dice-ready, .dice-hop .dice-shadow { animation: none; } }
+
+/* ---- Accessibility ---- */
+/* Keyboard users always see where they are. */
+:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; border-radius: 0.5rem; }
+/* "Reduce animation" (profile setting or the device's own setting): nothing slides, spins or pulses. */
+[data-motion='reduced'] *, [data-motion='reduced'] *::before, [data-motion='reduced'] *::after { animation: none !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

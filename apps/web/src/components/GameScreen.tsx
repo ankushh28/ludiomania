@@ -24,6 +24,8 @@ export interface GameScreenProps {
   /** Every player's latest roll: it stays next to their seat until they roll again, so you can always see what they got. */
   lastRolls: Partial<Record<Color, { value: number; key: number }>>;
   rolling: boolean;
+  /** The latest event in words, announced to screen readers. */
+  liveMessage: { text: string; n: number } | null;
   cutFlash: { color: Color; token: number; key: number } | null;
   movable: { color: Color; token: number }[];
   secondsLeft: number;
@@ -128,6 +130,29 @@ export function GameScreen(p: GameScreenProps) {
   const myTurn = !!turnSeat && turnSeat.userId === userId;
   const canRoll = myTurn && state.phase === 'roll' && !p.rolling;
   const mustPick = myTurn && state.phase === 'move' && !p.rolling;
+  // Keyboard play: R (or Space/Enter when nothing else has focus) rolls, and 1 to 4 moves that token when it can move.
+  const { onRoll, onPick, movable } = p;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement;
+      if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const key = e.key.toLowerCase();
+      const onBody = target === document.body;
+      if (canRoll && (key === 'r' || (onBody && (key === ' ' || key === 'enter')))) {
+        e.preventDefault();
+        play('click');
+        onRoll();
+      } else if (mustPick && /^[1-4]$/.test(key) && movable.some((m) => m.token === Number(key) - 1)) {
+        e.preventDefault();
+        play('click');
+        onPick(Number(key) - 1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canRoll, mustPick, movable, onRoll, onPick]);
+
   const visibleChat = p.chat.filter((m) => !muted.includes(m.userId));
   // Only other players' unmuted messages count as unread.
   const unread = sheet === 'chat' ? 0 : p.chat.slice(seen).filter((m) => m.userId !== userId && !muted.includes(m.userId)).length;
@@ -271,6 +296,7 @@ export function GameScreen(p: GameScreenProps) {
               </div>
             )}
             <p aria-live="polite" className="text-center text-lg font-extrabold">{hint}</p>
+            <p className="text-center text-xs text-white/60">Keyboard: <kbd className="rounded bg-white/15 px-1.5 font-mono">R</kbd> rolls, <kbd className="rounded bg-white/15 px-1.5 font-mono">1</kbd> to <kbd className="rounded bg-white/15 px-1.5 font-mono">4</kbd> moves that token.</p>
             {p.error && <p role="alert" className="w-full rounded-xl bg-red-500/30 px-3 py-2 text-center text-sm text-red-100">{p.error}</p>}
           </div>
 
@@ -295,8 +321,24 @@ export function GameScreen(p: GameScreenProps) {
     </div>
   );
 
+  // What a screen reader needs that the picture of the board does not give: events as they happen, and where everyone's tokens are.
+  const live = (
+    <>
+      <div className="sr-only" role="status" aria-live="assertive" aria-atomic="true"><span key={p.liveMessage?.n}>{p.liveMessage?.text}</span></div>
+      <ul className="sr-only" aria-label="Token positions">
+        {state.seats.map((seat) => {
+          const toks = state.tokens[seat.color] ?? [];
+          const home = toks.filter((t) => t === FINISH).length;
+          const yard = toks.filter((t) => t === -1).length;
+          return <li key={seat.color}>{seat.userId === userId ? 'You' : seat.name}, {seat.color}: {home} home, {toks.length - home - yard} on the board, {yard} in the yard.</li>;
+        })}
+      </ul>
+    </>
+  );
+
   return (
     <div className="fixed inset-0 z-20 overflow-y-auto" style={{ background: 'radial-gradient(120% 70% at 50% 0%, #7b3b7f 0%, #4a2358 45%, #25102f 100%)' }}>
+      {live}
       {desktop ? desktopTable : (
       <div className="mx-auto grid min-h-full w-full max-w-[540px] grid-cols-2 content-center gap-x-2 gap-y-3 px-3 pb-4 pt-3 land:h-full land:max-w-none land:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] land:grid-rows-[auto_1fr_auto] land:gap-x-5 land:px-4 land:py-2">
         {!p.connected && <div role="status" className="fixed inset-x-3 top-2 z-40 mx-auto max-w-md rounded-xl bg-amber-400 px-3 py-2 text-center text-sm font-semibold text-slate-900">Reconnecting… your seat is held and a bot plays your turns meanwhile.</div>}

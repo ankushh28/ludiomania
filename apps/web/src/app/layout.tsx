@@ -34,6 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeBoot }} />
       </head>
       <body>
+        <a href="#content" className="sr-only z-[100] rounded-xl bg-white px-4 py-2 font-bold text-slate-900 focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { describeStep } from '@ludo/shared';
 import type { TournamentMatchCall, AchievementUnlock, PublicUser, ChatMessage, Color, GameEvent, GameState, InviteView, RoomView } from '@ludo/shared';
 import type { LudoClient } from '@/lib/socket';
 import { play, vibrate } from '@/lib/sound';
@@ -6,6 +7,7 @@ import { queryClient } from '@/lib/queryClient';
 import { useSocial } from '@/store/social';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
+import { isReducedMotion } from '@/lib/motion';
 
 type Tokens = Partial<Record<Color, number[]>>;
 
@@ -20,6 +22,8 @@ interface GameStore {
   /** The latest roll of every player, kept on screen next to their seat until they roll again. */
   lastRolls: Partial<Record<Color, { value: number; key: number }>>;
   rolling: boolean;
+  /** The latest thing that happened, in words, for screen readers (see the live region in the game screen). */
+  liveMessage: { text: string; n: number } | null;
   cutFlash: { color: Color; token: number; key: number } | null;
   celebrate: boolean;
   chat: ChatMessage[];
@@ -28,7 +32,7 @@ interface GameStore {
 }
 
 const initial = {
-  room: null, state: null, shown: {} as Tokens, dice: null, lastRolls: {}, rolling: false, cutFlash: null,
+  room: null, state: null, shown: {} as Tokens, dice: null, lastRolls: {}, rolling: false, liveMessage: null, cutFlash: null,
   celebrate: false, chat: [] as ChatMessage[], typing: null,
 };
 
@@ -39,8 +43,22 @@ export const useGame = create<GameStore>()((set) => ({
   reset: () => set({ ...initial }),
 }));
 
-/** Animation pacing. When events pile up (a slow phone or a background tab) everything speeds up so the board never lags far behind the game. */
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, queue.length > 6 ? ms * 0.25 : queue.length > 3 ? ms * 0.5 : ms));
+/**
+ * Animation pacing. When events pile up (a slow phone or a background tab) everything speeds up so the board never lags far behind the
+ * game, and players who asked for reduced motion get short pauses.
+ */
+const sleep = (ms: number) => {
+  const backlog = queue.length > 6 ? 0.25 : queue.length > 3 ? 0.5 : 1;
+  return new Promise((r) => setTimeout(r, ms * backlog * (isReducedMotion() ? 0.3 : 1)));
+};
+
+let spoken = 0;
+/** Posts a sentence for screen readers. */
+const say = (text: string) => { if (text) useGame.setState({ liveMessage: { text, n: ++spoken } }); };
+const nameOfColor = (c: Color) => {
+  const m = useGame.getState().room?.members.find((x) => x.color === c);
+  return m && m.userId === useAuth.getState().user?.id ? 'You' : m?.name ?? c;
+};
 let queue: GameEvent[] = [];
 let running = false;
 let diceKey = 0;
@@ -60,6 +78,7 @@ async function run() {
     if (queue.length > 30) { queue = []; break; } // far behind (e.g. throttled tab): skip ahead and snap to the real state
     const ev = queue.shift()!;
     const s = useGame.getState();
+    say(describeStep([ev], nameOfColor));
     switch (ev.type) {
       case 'rolled':
         play('dice');

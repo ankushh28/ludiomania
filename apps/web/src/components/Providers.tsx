@@ -1,9 +1,10 @@
 'use client';
 import { useEffect } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { usePathname } from 'next/navigation';
 import { useSettings } from '@/store/settings';
+import { isReducedMotion } from '@/lib/motion';
 import { useAuth } from '@/store/auth';
 import { api } from '@/lib/api';
 import { reportClientError } from '@/lib/reportError';
@@ -55,7 +56,18 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, [theme]);
   useEffect(() => setMusic(music), [music]);
 
+  // One switch for every animation: Framer Motion (through MotionConfig) and the CSS animations (through the data attribute).
+  const motionPref = useSettings((s) => s.motion);
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const apply = () => { document.documentElement.dataset.motion = isReducedMotion(motionPref) ? 'reduced' : 'full'; };
+    apply();
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, [motionPref]);
+
   return (
+    <MotionConfig reducedMotion={motionPref === 'system' ? 'user' : motionPref === 'reduce' ? 'always' : 'never'}>
     <QueryClientProvider client={queryClient}>
       <InviteToasts />
       <AchievementToasts />
@@ -63,15 +75,18 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <AnimatePresence mode="wait">
         <motion.main
           key={pathname}
+          id="content"
+          tabIndex={-1}
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -16 }}
           transition={{ duration: 0.25 }}
-          className={`mx-auto min-h-dvh w-full p-4 ${pathname === '/' ? 'max-w-7xl' : 'max-w-6xl'} pb-24 lg:pb-6`}
+          className={`mx-auto min-h-dvh w-full p-4 outline-none ${pathname === '/' ? 'max-w-7xl' : 'max-w-6xl'} pb-24 lg:pb-6`}
         >
           {children}
         </motion.main>
       </AnimatePresence>
     </QueryClientProvider>
+    </MotionConfig>
   );
 }

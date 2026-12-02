@@ -77,6 +77,11 @@ export default function Profile() {
             <h2 className="text-lg font-bold">Settings</h2>
             <label className="flex items-center justify-between">Sound effects <input type="checkbox" checked={settings.sfx} onChange={(e) => settings.set({ sfx: e.target.checked })} /></label>
             <label className="flex items-center justify-between">Music <input type="checkbox" checked={settings.music} onChange={(e) => settings.set({ music: e.target.checked })} /></label>
+            <label className="flex items-center justify-between gap-4">Animations
+              <select className="input !w-auto !py-1" value={settings.motion} onChange={(e) => settings.set({ motion: e.target.value as typeof settings.motion })}>
+                <option value="system">Follow my device</option><option value="reduce">Reduce</option><option value="full">Full</option>
+              </select>
+            </label>
             <label className="flex items-center justify-between">Vibration <input type="checkbox" checked={settings.vibration} onChange={(e) => settings.set({ vibration: e.target.checked })} /></label>
             <label className="flex items-center justify-between gap-4">Volume <input className="flex-1" type="range" min={0} max={1} step={0.05} value={settings.volume} onChange={(e) => settings.set({ volume: Number(e.target.value) })} /></label>
             <button className="btn-ghost w-full" onClick={async () => { try { await api('/api/auth/logout', { method: 'POST', body: {} }); } catch { /* token may already be invalid */ } closeSocket(); logout(); router.push('/'); }}>Log out</button>

@@ -76,6 +76,7 @@ describe('describeStep', () => {
     expect(describeStep([{ type: 'moved', color: 'red', token: 0, from: 4, to: 5 }], name)).toBe('Asha moved a token 1 square.');
     expect(describeStep([{ type: 'moved', color: 'red', token: 0, from: 4, to: 8 }, { type: 'cut', color: 'blue', token: 1, by: 'red' }], name)).toContain('Asha cut Ben');
     expect(describeStep([{ type: 'skipped', color: 'blue', reason: 'three-sixes' }], name)).toContain('three sixes');
+    expect(describeStep([{ type: 'cut', color: 'blue', token: 0, by: 'red' }], (c) => (c === 'blue' ? 'You' : 'Asha'))).toBe('Asha cut your token and sent it back to the yard.');
     expect(describeStep([], name)).toBe('');
   });
 });

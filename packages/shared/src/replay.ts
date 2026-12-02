@@ -53,6 +53,8 @@ export function replayFrames(replay: ReplayData): ReplayFrame[] {
   return frames;
 }
 
+const possessive = (name: string) => (name === 'You' ? 'your' : `${name}'s`);
+
 /** One short sentence for what a replay step did, for example "Asha rolled a 6. Her token left the yard." */
 export function describeStep(events: readonly GameEvent[], nameOf: (color: Color) => string): string {
   const parts: string[] = [];
@@ -60,7 +62,7 @@ export function describeStep(events: readonly GameEvent[], nameOf: (color: Color
     switch (e.type) {
       case 'rolled': parts.push(`${nameOf(e.color)} rolled a ${e.value}.`); break;
       case 'moved': parts.push(e.from === -1 ? `${nameOf(e.color)} brought a token out.` : `${nameOf(e.color)} moved a token ${e.to - e.from} ${e.to - e.from === 1 ? 'square' : 'squares'}.`); break;
-      case 'cut': parts.push(`${nameOf(e.by)} cut ${nameOf(e.color)}'s token and sent it back to the yard.`); break;
+      case 'cut': parts.push(`${nameOf(e.by)} cut ${possessive(nameOf(e.color))} token and sent it back to the yard.`); break;
       case 'finishedToken': parts.push(`${nameOf(e.color)} got a token home.`); break;
       case 'skipped': parts.push(e.reason === 'three-sixes' ? `${nameOf(e.color)} rolled three sixes and loses the turn.` : e.reason === 'timeout' ? `${nameOf(e.color)} ran out of time.` : `${nameOf(e.color)} has no move.`); break;
       case 'left': parts.push(`${nameOf(e.color)} left the game.`); break;

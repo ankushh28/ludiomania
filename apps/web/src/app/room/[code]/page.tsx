@@ -38,7 +38,7 @@ export default function RoomPage() {
   const user = useAuth((s) => s.user);
   const token = useAuth((s) => s.token);
   const hydrated = useAuth((s) => s.hydrated);
-  const { room, state, shown, dice, lastRolls, rolling, cutFlash, celebrate, chat, typing, connected } = useGame();
+  const { room, state, shown, dice, lastRolls, rolling, liveMessage, cutFlash, celebrate, chat, typing, connected } = useGame();
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
@@ -186,7 +186,7 @@ export default function RoomPage() {
     return (
       <>
         <GameScreen
-          room={room} state={state} me={me} userId={user?.id} shown={shown} dice={dice} lastRolls={lastRolls} rolling={rolling} cutFlash={cutFlash} movable={movable}
+          room={room} state={state} me={me} userId={user?.id} shown={shown} dice={dice} lastRolls={lastRolls} rolling={rolling} liveMessage={liveMessage} cutFlash={cutFlash} movable={movable}
           secondsLeft={secondsLeft} theme={theme} diceSkin={diceSkin} looks={looks} emojis={emojis} chat={chat} typing={typing} connected={connected} error={error}
           onRoll={() => void roll()} onPick={(t) => void move(t)} onLeave={leave} onSend={(t, emoji) => send(t, emoji)}
           onTyping={() => getSocket()?.emit('chat:typing')} onReport={(m) => setReporting({ userId: m.userId, name: m.name, roomCode: room.code })}
