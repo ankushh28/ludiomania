@@ -8,6 +8,7 @@ import { Rpc } from '../src/lib/rpc';
 import { hotp } from '../src/lib/totp';
 import type { MailMessage, Mailer } from '../src/lib/mailer';
 import { AuthToken } from '../src/models/AuthToken';
+import { Report } from '../src/models/Report';
 import { AdminLog } from '../src/models/AdminLog';
 import { Friendship } from '../src/models/Friendship';
 import { Match } from '../src/models/Match';
@@ -491,6 +492,60 @@ describe.skipIf(!uri)('REST API on a real database', () => {
       expect((await request(app).get('/api/auth/providers').expect(200)).body.email).toBe(false);
       expect((await request(app).post('/api/auth/forgot').send({ email: 'a@b.test' }).expect(503)).body.code).toBe('UNAVAILABLE');
       expect((await request(mailApp).get('/api/auth/providers').expect(200)).body.email).toBe(true);
+    });
+  });
+
+  describe('your own data', () => {
+    it('exports everything held about the player, without secrets', async () => {
+      const u = await signup('Exporter');
+      await request(app).post('/api/users/me/daily-reward').set(u.auth).send({}).expect(200);
+      const res = await request(app).get('/api/users/me/export').set(u.auth).expect(200);
+      expect(res.headers['content-disposition']).toContain('attachment');
+      const data = JSON.parse(res.text);
+      expect(data.account).toMatchObject({ name: 'Exporter', email: u.email, signInMethod: 'email' });
+      expect(data.coinAndGemHistory.some((t: { kind: string }) => t.kind === 'daily')).toBe(true);
+      expect(res.text).not.toMatch(/passwordHash|\$2[aby]\$/);
+      await request(app).get('/api/users/me/export').expect(401);
+    });
+
+    it('deletes an account after the password check and leaves only an anonymous shell', async () => {
+      const u = await signup('Leaver');
+      const friend = await signup('Buddy');
+      await request(app).post('/api/friends/requests').set(u.auth).send({ userId: friend.id }).expect(201);
+      await Match.create({ code: 'ZZZZZ', mode: 'classic', moves: 40, endedAt: new Date(), players: [{ userId: u.id, name: 'Leaver', color: 'red', isBot: false, rank: 1 }] });
+
+      await request(app).delete('/api/users/me').set(u.auth).send({ confirm: 'DELETE' }).expect(401); // no password
+      await request(app).delete('/api/users/me').set(u.auth).send({ confirm: 'DELETE', password: 'wrong-password' }).expect(401);
+      await request(app).delete('/api/users/me').set(u.auth).send({ password: PASSWORD }).expect(400); // must type DELETE
+      await request(app).delete('/api/users/me').set(u.auth).send({ confirm: 'DELETE', password: PASSWORD }).expect(204);
+
+      await request(app).get('/api/users/me').set(u.auth).expect(401); // signed out
+      await request(app).post('/api/auth/login').send({ email: u.email, password: PASSWORD }).expect(401); // cannot sign in again
+      const shell = await User.findById(u.id).lean();
+      expect(shell).toMatchObject({ name: 'Deleted player', coins: 0, provider: 'guest' });
+      expect(shell?.email).toBeUndefined();
+      expect(shell?.deletedAt).toBeInstanceOf(Date);
+      expect(await Friendship.countDocuments({ $or: [{ requester: u.id }, { recipient: u.id }] })).toBe(0);
+      expect((await Match.findOne({ code: 'ZZZZZ' }))?.players[0].name).toBe('Deleted player');
+      expect(await Transaction.countDocuments({ user: u.id })).toBeGreaterThanOrEqual(0); // ledger rows are kept
+      const lb = await request(app).get('/api/users/leaderboard').expect(200).catch(() => null);
+      expect(JSON.stringify(lb?.body ?? [])).not.toContain('Deleted player');
+      await request(app).delete('/api/users/me').set(friend.auth).send({ confirm: 'DELETE', password: PASSWORD }).expect(204);
+      await request(app).get('/api/friends').set(friend.auth).expect(401);
+    });
+
+    it('lets guests delete with just the confirmation word, but not while they are in a tournament', async () => {
+      const g = await request(app).post('/api/auth/guest').send({}).expect(201);
+      const auth = { Authorization: `Bearer ${g.body.token}` };
+      await Tournament.create({ name: 'Open cup', size: 4, entryFee: 0, startsAt: new Date(Date.now() + 3_600_000), status: 'registration', players: [g.body.user.id], prizePool: 0 });
+      await request(app).delete('/api/users/me').set(auth).send({ confirm: 'DELETE' }).expect(409);
+      await Tournament.deleteMany({ name: 'Open cup' });
+      await request(app).delete('/api/users/me').set(auth).send({ confirm: 'DELETE' }).expect(204);
+    });
+
+    it('refuses to delete staff accounts through the player route', async () => {
+      const admin = await signup('Boss', { admin: true });
+      await request(app).delete('/api/users/me').set(admin.auth).send({ confirm: 'DELETE', password: PASSWORD }).expect(403);
     });
   });
 

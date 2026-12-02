@@ -12,6 +12,7 @@ import { logger } from './lib/logger';
 import { authRouter } from './routes/auth';
 import { authEmailRouter, type MailContext } from './routes/authEmail';
 import { disabledMailer, type Mailer } from './lib/mailer';
+import { accountRouter } from './routes/account';
 import { usersRouter } from './routes/users';
 import { friendsRouter } from './routes/friends';
 import { storeRouter } from './routes/store';
@@ -37,6 +38,8 @@ export interface AppOptions {
   authLimit?: number;
   /** Per-IP limit for requests that send an email (password reset, confirmation) per 15 minutes. */
   emailLimit?: number;
+  /** Per-IP limit for data export and account deletion per hour. */
+  accountLimit?: number;
   /** Sends password-reset and confirmation emails. Omitted = those features are off. */
   mailer?: Mailer;
   /** Session-in-cookie mode (see lib/cookies.ts). Off = bearer tokens only. */
@@ -122,6 +125,8 @@ export function createApp(origin: string, options: AppOptions = {}) {
     app.use(path, rateLimit({ windowMs: 15 * 60_000, limit: options.emailLimit ?? 5, standardHeaders: true, message: TOO_MANY, legacyHeaders: false, store: store(`rl:${path}:`), skip: (req) => req.method !== 'POST' }));
   }
   app.use('/api/auth', rateLimit({ windowMs: 15 * 60_000, limit: options.authLimit ?? 60, standardHeaders: true, message: TOO_MANY, legacyHeaders: false, store: store('rl:auth:') }), authRouter, authEmailRouter(mail));
+  // Download or delete your own data: rare actions, so a low limit.
+  app.use('/api/users/me', rateLimit({ windowMs: 60 * 60_000, limit: options.accountLimit ?? 10, standardHeaders: true, message: TOO_MANY, legacyHeaders: false, store: store('rl:account:'), skip: (req) => !(req.method === 'DELETE' || (req.method === 'GET' && req.path === '/export')) }), accountRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/friends', friendsRouter);
   app.use('/api/store', storeRouter);

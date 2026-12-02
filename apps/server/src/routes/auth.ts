@@ -99,7 +99,7 @@ const sha = (v: string) => createHash('sha256').update(v).digest('hex');
 const normalizeRecovery = (v: string) => v.replace(/[^a-z0-9]/gi, '').toLowerCase();
 
 /** Checks a TOTP code or a one-time recovery code for this user. Replays of a used TOTP step are refused. */
-async function checkSecondFactor(userId: unknown, code: string | undefined, recoveryCode: string | undefined): Promise<boolean> {
+export async function checkSecondFactor(userId: unknown, code: string | undefined, recoveryCode: string | undefined): Promise<boolean> {
   const u = await User.findById(userId).select('+totp.secret +totp.recovery');
   if (!u?.totp?.enabled || !u.totp.secret) return false;
   if (code) {

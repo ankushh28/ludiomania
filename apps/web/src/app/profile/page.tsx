@@ -13,6 +13,7 @@ import { TopBar } from '@/components/TopBar';
 import { PageBanner } from '@/components/PageBanner';
 import { play } from '@/lib/sound';
 import { SecurityPanel } from '@/components/SecurityPanel';
+import { AccountDataPanel } from '@/components/AccountDataPanel';
 
 interface MatchRow { _id: string; mode: string; endedAt: string; players: { userId: string; name: string; rank: number }[] }
 
@@ -86,6 +87,7 @@ export default function Profile() {
             <button className="btn-ghost w-full" onClick={async () => { try { await api('/api/auth/logout', { method: 'POST', body: {} }); } catch { /* token may already be invalid */ } closeSocket(); logout(); router.push('/'); }}>Log out</button>
           </section>
           <SecurityPanel />
+          <AccountDataPanel />
           <section className="glass space-y-2 p-6">
             <h2 className="text-lg font-bold">Match history</h2>
             {matches.data?.length === 0 && <p className="opacity-70">No matches yet.</p>}

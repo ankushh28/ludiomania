@@ -60,6 +60,8 @@ const userSchema = new Schema(
     },
     /** True once the address was confirmed by an emailed link (or came verified from Google/Apple). */
     emailVerified: { type: Boolean, default: false },
+    /** Set when the player deleted their account: the row stays only as an anonymous shell for the coin ledger and match history. */
+    deletedAt: { type: Date },
     banned: { type: Boolean, default: false },
     role: { type: String, enum: ['user', 'moderator', 'admin'], default: 'user' },
   },

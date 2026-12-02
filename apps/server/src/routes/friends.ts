@@ -58,7 +58,7 @@ friendsRouter.get('/blocked', wrap(async (req, res) => {
 friendsRouter.get('/search', wrap(async (req, res) => {
   const q = z.string().trim().min(2).max(24).parse(req.query.q);
   const me = String(req.user._id);
-  const found = await User.find({ name: new RegExp(`^${escapeRegex(q)}`, 'i'), _id: { $ne: me }, banned: false })
+  const found = await User.find({ name: new RegExp(`^${escapeRegex(q)}`, 'i'), _id: { $ne: me }, banned: false, deletedAt: { $exists: false } })
     .select('name avatar xp').limit(10).lean();
   const rels = await Friendship.find({ $or: [{ requester: me }, { recipient: me }] }).lean();
   const online = await presence.onlineSet(found.map((u) => String(u._id)));
@@ -76,7 +76,7 @@ friendsRouter.post('/requests', wrap(async (req, res) => {
   const { userId: target } = userId.parse(req.body);
   const me = String(req.user._id);
   if (target === me) throw new HttpError(400, 'You cannot add yourself');
-  if (!(await User.exists({ _id: target, banned: false }))) throw new HttpError(404, 'Player not found');
+  if (!(await User.exists({ _id: target, banned: false, deletedAt: { $exists: false } }))) throw new HttpError(404, 'Player not found');
   const existing = await Friendship.findOne(pair(me, target));
   if (existing) {
     if (existing.status === 'blocked') throw new HttpError(403, 'Unable to send request');
