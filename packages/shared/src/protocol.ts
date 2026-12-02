@@ -60,6 +60,14 @@ export interface TournamentMatchCall { tournamentId: string; tournament: string;
 
 export type Ack<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
+/** A public game in progress that anyone can watch. */
+export interface LiveGame {
+  code: string;
+  mode: GameMode;
+  spectators: number;
+  players: { name: string; avatar: string; userId: string; color: Color | null; isBot: boolean }[];
+}
+
 export interface ClientToServer {
   'room:create': (p: { maxPlayers: number; mode: GameMode; isPrivate: boolean }, cb: (r: Ack<{ code: string }>) => void) => void;
   'room:join': (p: { code: string }, cb: (r: Ack) => void) => void;
@@ -67,6 +75,8 @@ export interface ClientToServer {
   'room:quick': (p: { maxPlayers: number; mode: GameMode }, cb: (r: Ack<{ code: string }>) => void) => void;
   /** Practice game: a private room, already started, with bots in every other seat. Either fully succeeds or leaves nothing behind. */
   'room:practice': (p: { maxPlayers: number; mode: GameMode }, cb: (r: Ack<{ code: string }>) => void) => void;
+  /** Public games being played right now, busiest first. */
+  'games:live': (cb: (r: Ack<{ games: LiveGame[] }>) => void) => void;
   'room:addBot': (cb: (r: Ack) => void) => void;
   'room:start': (p: { fillWithBots: boolean }, cb: (r: Ack) => void) => void;
   'room:leave': (cb: (r: Ack) => void) => void;

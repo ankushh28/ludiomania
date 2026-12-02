@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import xss from '../lib/sanitize';
+import { isValidObjectId } from 'mongoose';
 import { z } from 'zod';
 import { HttpError } from '../lib/errors';
 import { verifyToken } from '../lib/auth';
@@ -99,6 +100,15 @@ usersRouter.get('/leaderboard', wrap(async (req, res) => {
       return { rank: page * limit + i + 1, id: p.id, name: p.name, avatar: p.avatar, level: p.level, stats: p.stats };
     });
   }));
+}));
+
+/** The recorded game, for the players who took part in it. */
+usersRouter.get('/me/matches/:id/replay', wrap(async (req, res) => {
+  const id = z.string().refine((v) => isValidObjectId(v), 'Invalid id').parse(req.params.id);
+  const match = await Match.findOne({ _id: id, 'players.userId': String(req.user._id) }).select('+replay').lean();
+  // Games finished before replays existed have none.
+  if (!match?.replay) throw new HttpError(404, 'This game has no replay');
+  res.json({ id, endedAt: match.endedAt, players: match.players, replay: match.replay });
 }));
 
 usersRouter.get('/me/matches', wrap(async (req, res) => {

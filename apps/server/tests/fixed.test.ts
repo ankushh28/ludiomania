@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { replayFrames } from '@ludo/shared';
 import { FinishedGame, RoomService } from '../src/rooms';
 
 const user = (id: string, online = true) => ({ id, name: id, avatar: 'avatar-1', online });
@@ -98,4 +99,20 @@ describe('releasing a player who is done while the game goes on', () => {
     expect(svc.roomOf('a')).toBe(next);
     expect(svc.roomOf('b')).toBe(code);
   });
+});
+
+describe('recording a game for replay', () => {
+  it('hands the finished game to onFinish with steps that rebuild the exact final state', async () => {
+    make();
+    const code = svc.create({ id: 'h', name: 'h', avatar: 'x' }, { maxPlayers: 4, mode: 'classic', isPrivate: true });
+    svc.start('h', true);
+    for (let i = 0; i < 400 && finished.length === 0; i++) await sleep(50); // the host never acts; the turn timer plays for them
+    expect(finished).toHaveLength(1);
+    const { replay } = finished[0];
+    expect(replay.players).toHaveLength(4);
+    expect(replay.steps.length).toBeGreaterThan(50);
+    const frames = replayFrames(replay);
+    expect(frames.at(-1)!.state).toEqual(svc.gameOf(code));
+    expect(frames.at(-1)!.state.phase).toBe('finished');
+  }, 30_000);
 });

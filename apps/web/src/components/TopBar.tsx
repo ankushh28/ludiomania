@@ -19,6 +19,7 @@ const MAIN: NavItem[] = [
   { href: '/friends', label: 'Friends', icon: '👥' },
 ];
 const MORE: NavItem[] = [
+  { href: '/watch', label: 'Watch', icon: '👀' },
   { href: '/rewards', label: 'Rewards', icon: '🎁' },
   { href: '/achievements', label: 'Achievements', icon: '🏅' },
   { href: '/leaderboard', label: 'Leaderboard', icon: '📊' },

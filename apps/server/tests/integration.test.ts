@@ -118,7 +118,7 @@ describe.skipIf(!uri)('REST API on a real database', () => {
       const b = await signup('Ivy');
       const stats = { cuts: 2, home: 4, sixes: 3, timesCut: 0 };
       await recordResult({
-        code: 'TEST1', fixed: false, mode: 'classic', startedAt: Date.now() - 60_000, moves: 80,
+        code: 'TEST1', fixed: false, mode: 'classic', startedAt: Date.now() - 60_000, moves: 80, replay: { mode: 'classic', players: [], steps: [] },
         players: [
           { userId: a.id, name: 'Hal', color: 'red', isBot: false, rank: 1, stats },
           { userId: b.id, name: 'Ivy', color: 'yellow', isBot: false, rank: 2, stats: { cuts: 0, home: 1, sixes: 1, timesCut: 2 } },
@@ -140,7 +140,7 @@ describe.skipIf(!uri)('REST API on a real database', () => {
     it('does not count games that were abandoned almost immediately toward achievements', async () => {
       const a = await signup('Jo');
       await recordResult({
-        code: 'TEST2', fixed: false, mode: 'classic', startedAt: Date.now(), moves: 2,
+        code: 'TEST2', fixed: false, mode: 'classic', startedAt: Date.now(), moves: 2, replay: { mode: 'classic', players: [], steps: [] },
         players: [{ userId: a.id, name: 'Jo', color: 'red', isBot: false, rank: 1, stats: { cuts: 0, home: 0, sixes: 0, timesCut: 0 } }],
       });
       const u = await User.findById(a.id).lean();
@@ -692,6 +692,32 @@ describe.skipIf(!uri)('REST API on a real database', () => {
       expect(open.find((x) => x.name === 'Daily 8')).toMatchObject({ size: 8, entryFee: 50 });
       await request(app).delete(`/api/admin/tournament-templates/${t.body.id}`).set(admin.auth).expect(204);
       await request(app).post(`/api/admin/tournament-templates/${t.body.id}/launch`).set(admin.auth).expect(404);
+    });
+  });
+
+  describe('replays', () => {
+    it('keeps the recorded game for the players who took part, and only for them', async () => {
+      const a = await signup('Replay1');
+      const b = await signup('Replay2');
+      const outsider = await signup('Replay3');
+      const stats = { cuts: 0, home: 0, sixes: 1, timesCut: 0 };
+      const steps = [{ t: 'roll', v: 6 }, { t: 'move', k: 0 }] as const;
+      await recordResult({
+        code: 'REPLY', fixed: false, mode: 'classic', startedAt: Date.now() - 60_000, moves: 80,
+        players: [
+          { userId: a.id, name: 'Replay1', color: 'red', isBot: false, rank: 1, stats },
+          { userId: b.id, name: 'Replay2', color: 'yellow', isBot: false, rank: 2, stats },
+        ],
+        replay: { mode: 'classic', players: [{ userId: a.id, name: 'Replay1', isBot: false }, { userId: b.id, name: 'Replay2', isBot: false }], steps: [...steps] },
+      });
+      const list = (await request(app).get('/api/users/me/matches').set(a.auth).expect(200)).body as { _id: string; replay?: unknown }[];
+      const row = list.find((m) => (m as { code?: string }).code === 'REPLY')!;
+      expect(row.replay).toBeUndefined(); // the list stays light
+      const res = (await request(app).get(`/api/users/me/matches/${row._id}/replay`).set(b.auth).expect(200)).body;
+      expect(res.replay.steps).toEqual(steps);
+      expect(res.players.map((p: { name: string }) => p.name)).toEqual(['Replay1', 'Replay2']);
+      await request(app).get(`/api/users/me/matches/${row._id}/replay`).set(outsider.auth).expect(404);
+      await request(app).get('/api/users/me/matches/not-an-id/replay').set(a.auth).expect(400);
     });
   });
 

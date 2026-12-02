@@ -58,7 +58,7 @@ const announce = (userId: string, d: AchievementDef) =>
 /** Persists a finished game and pays out coins / XP / stats / missions / achievements to human players. */
 export async function recordResult(g: FinishedGame): Promise<void> {
   await Match.create({
-    code: g.code, mode: g.mode, players: g.players.map(({ stats: _s, ...p }) => p), moves: g.moves,
+    code: g.code, mode: g.mode, players: g.players.map(({ stats: _s, ...p }) => p), moves: g.moves, replay: g.replay,
     startedAt: new Date(g.startedAt), endedAt: new Date(),
   });
   const n = g.players.length;

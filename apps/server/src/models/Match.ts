@@ -14,6 +14,8 @@ const matchSchema = new Schema(
       },
     ],
     moves: { type: Number, default: 0 },
+    /** The recorded game (see ReplayData in the shared package). Left out of normal queries; ask for it with .select('+replay'). */
+    replay: { type: Schema.Types.Mixed, select: false },
     startedAt: Date,
     endedAt: Date,
   },

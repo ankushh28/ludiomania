@@ -147,6 +147,29 @@ describe('two-node cluster', () => {
     expect((await emit(gina, 'room:leave')).ok).toBe(true);
   });
 
+  it('lists public games in progress, from any node, and not private or finished ones', async () => {
+    const hugo = await client(nodes.A, 'hugo');
+    const iris = await client(nodes.B, 'iris');
+    const jack = await client(nodes.A, 'jack');
+    const first = await emit<{ code: string }>(hugo, 'room:quick', { maxPlayers: 2, mode: 'master' });
+    await emit(iris, 'room:quick', { maxPlayers: 2, mode: 'master' }); // fills the table: the game starts
+    const practice = await emit<{ code: string }>(jack, 'room:practice', { maxPlayers: 2, mode: 'classic' }); // private: never listed
+
+    const seen = await emit<{ games: { code: string; mode: string; players: { name: string }[] }[] }>(jack, 'games:live');
+    expect(seen.ok).toBe(true);
+    const game = seen.games.find((g) => g.code === first.code);
+    expect(game).toMatchObject({ mode: 'master' });
+    expect(game!.players.map((p) => p.name).sort()).toEqual(['hugo', 'iris']);
+    expect(seen.games.some((g) => g.code === practice.code)).toBe(false);
+
+    // once a player leaves and the room closes, it is gone from the list
+    await emit(hugo, 'room:leave');
+    await emit(iris, 'room:leave');
+    await sleep(50);
+    expect((await emit<{ games: { code: string }[] }>(jack, 'games:live')).games.some((g) => g.code === first.code)).toBe(false);
+    await emit(jack, 'room:leave');
+  });
+
   it('refuses to create a second room while seated in an active one on another node', async () => {
     const frank = await client(nodes.A, 'frank');
     await emit(frank, 'room:create', { maxPlayers: 2, mode: 'classic', isPrivate: true });

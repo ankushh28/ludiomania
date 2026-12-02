@@ -1,8 +1,12 @@
-import type { GameMode, GameState, RoomView } from '@ludo/shared';
+import type { GameMode, GameState, LiveGame, RoomView } from '@ludo/shared';
 import type { Bus } from './lib/bus';
 import { Rpc } from './lib/rpc';
 import { logger } from './lib/logger';
 import { Emitter, RoomError, RoomService, RoomServiceOptions, RoomUser } from './rooms';
+
+/** Directory set of public rooms whose game is in progress (cluster-wide). */
+const LIVE = 'live';
+const LIVE_LIST_MAX = 20;
 
 export interface Snapshot { code: string; view: RoomView; game: GameState | null }
 
@@ -13,6 +17,7 @@ export interface RoomPort {
   spectate(user: RoomUser, code: string): Promise<Snapshot>;
   unspectate(userId: string, code: string): Promise<void>;
   quick(user: RoomUser, opts: { maxPlayers: number; mode: GameMode }): Promise<string>;
+  liveGames(): Promise<LiveGame[]>;
   practice(user: RoomUser, opts: { maxPlayers: number; mode: GameMode }): Promise<Snapshot>;
   addBot(userId: string): Promise<void>;
   start(userId: string, fillWithBots: boolean): Promise<void>;
@@ -97,7 +102,11 @@ export class RoomGateway implements RoomPort {
       if (info.quick && !info.isPrivate) this.track(this.bus.sadd(lobby, code));
     } else {
       if (info.quick) this.track(this.bus.srem(lobby, code));
-      if (event === 'closed') this.track(this.bus.del(`room:${code}`));
+      if (event === 'started' && !info.isPrivate) this.track(this.bus.sadd(LIVE, code));
+      if (event === 'closed') {
+        this.track(this.bus.srem(LIVE, code));
+        this.track(this.bus.del(`room:${code}`));
+      }
     }
   };
 
@@ -204,6 +213,24 @@ export class RoomGateway implements RoomPort {
     const code = this.local.createQuick(user, opts);
     await this.settle();
     return code;
+  }
+
+  /** Public games in progress, busiest first. Entries for rooms that have ended or whose node is gone are cleaned out as they are found. */
+  async liveGames(): Promise<LiveGame[]> {
+    const codes = await this.bus.smembers(LIVE);
+    const found = await Promise.all(codes.map(async (code) => {
+      const owner = await this.ownerOf(code);
+      const view = owner ? await this.rpc.call<RoomView>(owner, 'room.view', [code]).catch(() => null) : null;
+      if (!view || view.status !== 'playing' || view.isPrivate) {
+        if (!view || view.status === 'finished') await this.bus.srem(LIVE, code);
+        return null;
+      }
+      return {
+        code, mode: view.mode, spectators: view.spectators,
+        players: view.members.map((m) => ({ name: m.name, avatar: m.avatar, userId: m.userId, color: m.color, isBot: m.isBot })),
+      } satisfies LiveGame;
+    }));
+    return found.filter((g): g is LiveGame => g !== null).sort((a, b) => b.spectators - a.spectators).slice(0, LIVE_LIST_MAX);
   }
 
   /** A private room that starts at once with bots in the other seats. If starting fails the room is removed again, so the player is never stuck in a half-made room. */

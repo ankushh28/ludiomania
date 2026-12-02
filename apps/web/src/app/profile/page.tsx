@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
@@ -87,7 +88,7 @@ export default function Profile() {
             {matches.data?.length === 0 && <p className="opacity-70">No matches yet.</p>}
             {matches.data?.map((m) => {
               const mine = m.players.find((p) => p.userId === user.id);
-              return <div key={m._id} className="flex justify-between rounded-xl bg-black/10 px-3 py-2 text-sm"><span>{new Date(m.endedAt).toLocaleString()} · {m.mode}</span><b>{mine?.rank === 1 ? '🏆 Won' : `#${mine?.rank}`}</b></div>;
+              return <div key={m._id} className="flex justify-between rounded-xl bg-black/10 px-3 py-2 text-sm"><span>{new Date(m.endedAt).toLocaleString()} · {m.mode}</span><span className="flex items-center gap-3"><Link href={`/replays/${m._id}`} className="text-xs font-bold underline" aria-label={`Replay the game from ${new Date(m.endedAt).toLocaleDateString()}`}>▶ Replay</Link><b>{mine?.rank === 1 ? '🏆 Won' : `#${mine?.rank}`}</b></span></div>;
             })}
           </section>
         </div>

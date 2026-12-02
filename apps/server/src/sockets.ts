@@ -143,6 +143,7 @@ export function attachSockets(
       void socket.join(code);
       return { code };
     }));
+    on('games:live', handle(none, async () => ({ games: await rooms.liveGames() })));
     on('room:practice', handle(schemas.quick.parse, async (p) => {
       const snap = await rooms.practice(user, p);
       enter(snap);

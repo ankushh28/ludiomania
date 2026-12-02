@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import xss from './lib/sanitize';
 import {
   applyMove, applyRoll, chooseBotMove, ChatMessage, Color, createGame, currentSeat, dropPlayer, GameEvent,
-  DEFAULT_EQUIPPED, Equipped, GameMode, GameStats, GameState, RoomMember, RoomView, RuleError, skipTurn,
+  DEFAULT_EQUIPPED, Equipped, GameMode, GameStats, GameState, ReplayData, ReplayStep, RoomMember, RoomView, RuleError, skipTurn, stepOf,
 } from '@ludo/shared';
 import { secureRandom } from './lib/dice';
 
@@ -18,6 +18,7 @@ export interface FinishedGame {
   startedAt: number;
   moves: number;
   players: { userId: string; name: string; color: Color; isBot: boolean; rank: number; stats: GameStats }[];
+  replay: ReplayData;
 }
 
 /** Everything needed to rebuild a game in progress on another process. Plain JSON. */
@@ -34,6 +35,8 @@ export interface RoomSnapshot {
   members: { userId: string; name: string; avatar: string; isBot: boolean; color: Color | null; equipped: Equipped }[];
   game: GameState;
   stats: [string, GameStats][];
+  /** Absent in snapshots written before replays existed. */
+  replay?: ReplayStep[];
 }
 
 export interface RoomServiceOptions {
@@ -76,6 +79,8 @@ interface Room {
   graceTimers: Map<string, NodeJS.Timeout>;
   chatAt: Map<string, number[]>;
   stats: Map<string, GameStats>;
+  /** Every roll, move and departure so far, in order: enough to replay the finished game. */
+  replay: ReplayStep[];
   /** Pre-seated room (tournament match): starts once every player has opened it, or after a ready window. */
   fixed: boolean;
   arrived: Set<string>;
@@ -209,7 +214,7 @@ export class RoomService {
     const room: Room = {
       code, hostId: user.id, maxPlayers: opts.maxPlayers, mode: opts.mode, isPrivate: opts.isPrivate, quick,
       status: 'waiting', members: [], spectators: new Set(), game: null, moves: 0, startedAt: 0,
-      turnDeadline: null, graceTimers: new Map(), chatAt: new Map(), stats: new Map(), fixed: false, arrived: new Set(),
+      turnDeadline: null, graceTimers: new Map(), chatAt: new Map(), stats: new Map(), replay: [], fixed: false, arrived: new Set(),
     };
     this.rooms.set(code, room);
     this.announce(room, 'open');
@@ -338,7 +343,7 @@ export class RoomService {
     const room: Room = {
       code, hostId: users[0].id, maxPlayers: users.length, mode, isPrivate: true, quick: false,
       status: 'waiting', members: [], spectators: new Set(), game: null, moves: 0, startedAt: 0,
-      turnDeadline: null, graceTimers: new Map(), chatAt: new Map(), stats: new Map(), fixed: true, arrived: new Set(),
+      turnDeadline: null, graceTimers: new Map(), chatAt: new Map(), stats: new Map(), replay: [], fixed: true, arrived: new Set(),
     };
     this.rooms.set(code, room);
     this.announce(room, 'open');
@@ -416,6 +421,8 @@ export class RoomService {
   }
 
   private afterChange(r: Room, events: GameEvent[]) {
+    const step = stepOf(events);
+    if (step) r.replay.push(step);
     this.broadcastGame(r, events);
     if (r.game!.phase === 'finished') {
       this.finish(r);
@@ -434,7 +441,7 @@ export class RoomService {
   private snapshot(r: Room): RoomSnapshot {
     return {
       code: r.code, hostId: r.hostId, maxPlayers: r.maxPlayers, mode: r.mode, isPrivate: r.isPrivate, quick: r.quick, fixed: r.fixed,
-      startedAt: r.startedAt, moves: r.moves, game: structuredClone(r.game!), stats: [...r.stats.entries()].map(([k, v]) => [k, { ...v }]),
+      startedAt: r.startedAt, moves: r.moves, game: structuredClone(r.game!), stats: [...r.stats.entries()].map(([k, v]) => [k, { ...v }]), replay: [...r.replay],
       members: r.members.map((m) => ({ userId: m.userId, name: m.name, avatar: m.avatar, isBot: m.isBot, color: m.color, equipped: { ...m.equipped } })),
     };
   }
@@ -448,7 +455,7 @@ export class RoomService {
     const room: Room = {
       code: snap.code, hostId: snap.hostId, maxPlayers: snap.maxPlayers, mode: snap.mode, isPrivate: snap.isPrivate, quick: snap.quick,
       status: 'playing', spectators: new Set(), game: snap.game, moves: snap.moves, startedAt: snap.startedAt, turnDeadline: null,
-      graceTimers: new Map(), chatAt: new Map(), stats: new Map(snap.stats), fixed: snap.fixed, arrived: new Set(),
+      graceTimers: new Map(), chatAt: new Map(), stats: new Map(snap.stats), replay: snap.replay ?? [], fixed: snap.fixed, arrived: new Set(),
       members: snap.members.map((m) => ({ ...m, equipped: m.equipped ?? { ...DEFAULT_EQUIPPED }, connected: false, autopilot: false, missed: 0 })),
     };
     this.rooms.set(room.code, room);
@@ -495,7 +502,8 @@ export class RoomService {
       userId: m.userId, name: m.name, color: m.color!, isBot: m.isBot, rank: g.rankings.indexOf(m.color!) + 1,
       stats: r.stats.get(m.userId) ?? { cuts: 0, home: 0, sixes: 0, timesCut: 0 },
     }));
-    void Promise.resolve(this.opts.onFinish?.({ code: r.code, fixed: r.fixed, mode: r.mode, startedAt: r.startedAt, moves: r.moves, players })).catch(() => undefined);
+    const replay: ReplayData = { mode: r.mode, players: g.seats.map(({ userId, name, isBot }) => ({ userId, name, isBot })), steps: r.replay };
+    void Promise.resolve(this.opts.onFinish?.({ code: r.code, fixed: r.fixed, mode: r.mode, startedAt: r.startedAt, moves: r.moves, players, replay })).catch(() => undefined);
   }
 
   /** Drives bots, autopilot (disconnected / AFK) players and the human turn timer. */

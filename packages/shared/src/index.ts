@@ -8,3 +8,4 @@ export * from './tournament';
 export * from './profile';
 export * from './permissions';
 export * from './csp';
+export * from './replay';

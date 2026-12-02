@@ -64,6 +64,7 @@ const TILES = [
   { href: '/rewards', icon: '🎡', title: 'Spin & missions', sub: 'Lucky wheel, daily goals', from: '#10b981', to: '#06b6d4' },
   { href: '/store', icon: '🛍️', title: 'Store', sub: 'Boards, dice, tokens', from: '#3b82f6', to: '#6366f1' },
   { href: '/friends', icon: '👥', title: 'Friends', sub: 'Invite and chat', from: '#ec4899', to: '#f43f5e' },
+  { href: '/watch', icon: '👀', title: 'Watch live', sub: 'Spectate public games', from: '#0ea5e9', to: '#6366f1' },
   { href: '/achievements', icon: '🏅', title: 'Achievements', sub: 'Collect them all', from: '#eab308', to: '#84cc16' },
 ] as const;
 
