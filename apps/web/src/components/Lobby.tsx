@@ -25,7 +25,8 @@ function BoardArt() {
           <rect x={8 + cx * 56} y={8 + cy * 56} width="48" height="48" rx="8" fill={COLORS[i]} />
           <rect x={14 + cx * 56} y={14 + cy * 56} width="36" height="36" rx="6" fill="#fff" opacity=".9" />
           {[0, 1, 2, 3].map((k) => (
-            <motion.circle key={k} cx={25 + cx * 56 + (k % 2) * 14} cy={25 + cy * 56 + Math.floor(k / 2) * 14} r="5" fill={COLORS[i]} stroke="#0003" strokeWidth="1"
+            <motion.circle key={k} cx={25 + cx * 56 + (k % 2) * 14} r="5" fill={COLORS[i]} stroke="#0003" strokeWidth="1"
+              initial={{ cy: 25 + cy * 56 + Math.floor(k / 2) * 14 }}
               animate={{ cy: [25 + cy * 56 + Math.floor(k / 2) * 14, 22 + cy * 56 + Math.floor(k / 2) * 14, 25 + cy * 56 + Math.floor(k / 2) * 14] }}
               transition={{ repeat: Infinity, duration: 2 + k * 0.3, delay: i * 0.25 }} />
           ))}

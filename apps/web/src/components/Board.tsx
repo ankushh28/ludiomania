@@ -1,6 +1,6 @@
 'use client';
 import { memo, useMemo } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   BoardThemeStyle, centerTriangle, Color, COLORS, DEFAULT_EQUIPPED, FINISH_TOKEN_SIZE, HOME_COLUMN, itemOf, QUADRANT_ORIGIN,
   START_OFFSET, TRACK_CELLS, TRACK_LEN, tokenPoint, viewTurns,
@@ -127,7 +127,7 @@ const pct = (cells: number) => `${(cells / 15) * 100}%`;
 
 interface Placed { color: Color; idx: number; x: number; y: number; size: number }
 
-export function Board({ tokens, movable, cutFlash, onPick, theme = CLASSIC, looks = {}, viewer = null }: BoardProps) {
+function BoardView({ tokens, movable, cutFlash, onPick, theme = CLASSIC, looks = {}, viewer = null }: BoardProps) {
   const turns = viewTurns(viewer);
 
   const placed = useMemo(() => {
@@ -167,12 +167,11 @@ export function Board({ tokens, movable, cutFlash, onPick, theme = CLASSIC, look
       <div
         role="img"
         aria-label="Ludo board"
-        className="relative h-full w-full select-none overflow-hidden rounded-[1.6%]"
+        className="relative h-full w-full select-none overflow-hidden rounded-[1.6%] [contain:layout_paint]"
         style={{ containerType: 'inline-size', transform: `rotate(${turns * 90}deg)`, boxShadow: `0 0 0 2px ${theme.ring}, 0 0 0 4px rgba(0,0,0,.25)` }}
       >
         <Grid theme={theme} />
-        <AnimatePresence>
-          {placed.map((t) => {
+        {placed.map((t) => {
             const isMovable = movable.some((m) => m.color === t.color && m.token === t.idx);
             const flash = cutFlash && cutFlash.color === t.color && cutFlash.token === t.idx;
             const c = COLOR_HEX[t.color];
@@ -185,23 +184,23 @@ export function Board({ tokens, movable, cutFlash, onPick, theme = CLASSIC, look
                 onClick={() => onPick(t.idx)}
                 initial={false}
                 animate={{
-                  left: pct(t.x - t.size / 2),
-                  top: pct(t.y - t.size / 2),
-                  width: pct(t.size),
-                  height: pct(t.size),
+                  // Moves with a GPU transform (percent of the token's own size), never by animating layout properties.
+                  x: `${((t.x - t.size / 2) / t.size) * 100}%`,
+                  y: `${((t.y - t.size / 2) / t.size) * 100}%`,
                   scale: flash ? [1, 1.6, 0.2] : isMovable ? [1, 1.14, 1] : 1,
                   rotate: flash ? [0, 30, -30, 0] : 0,
                   opacity: flash ? [1, 1, 0.3] : 1,
                 }}
                 transition={{
-                  left: { type: 'spring', stiffness: 420, damping: 26 },
-                  top: { type: 'spring', stiffness: 420, damping: 26 },
-                  width: { duration: 0.2 },
-                  height: { duration: 0.2 },
+                  x: { type: 'spring', stiffness: 520, damping: 32, mass: 0.8 },
+                  y: { type: 'spring', stiffness: 520, damping: 32, mass: 0.8 },
                   scale: flash ? { duration: 0.45 } : isMovable ? { repeat: Infinity, duration: 0.9 } : { type: 'spring', stiffness: 500, damping: 18 },
                 }}
-                className={`absolute ${isMovable ? 'cursor-pointer' : 'cursor-default'}`}
+                className={`absolute left-0 top-0 ${isMovable ? 'cursor-pointer' : 'cursor-default'}`}
                 style={{
+                  width: pct(t.size),
+                  height: pct(t.size),
+                  willChange: 'transform',
                   ...tokenPaint(t.color, looks[t.color] ?? 'orb'),
                   zIndex: isMovable ? 30 : t.size === STACKED ? 12 : 10,
                   // One consistent finish for every token: crisp white rim, soft inner shading and a drop shadow.
@@ -214,9 +213,14 @@ export function Board({ tokens, movable, cutFlash, onPick, theme = CLASSIC, look
                 }}
               />
             );
-          })}
-        </AnimatePresence>
+        })}
       </div>
     </div>
   );
 }
+
+const sameMovable = (a: BoardProps['movable'], b: BoardProps['movable']) => a.length === b.length && a.every((m, i) => m.color === b[i].color && m.token === b[i].token);
+
+/** Re-renders only when something on the board changes (not on every timer tick of the screen around it). */
+export const Board = memo(BoardView, (a, b) =>
+  a.tokens === b.tokens && a.theme === b.theme && a.looks === b.looks && a.viewer === b.viewer && a.cutFlash === b.cutFlash && sameMovable(a.movable, b.movable));

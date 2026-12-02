@@ -59,7 +59,7 @@ async function main() {
     {
       turnSeconds: config.TURN_SECONDS,
       graceSeconds: config.RECONNECT_GRACE_SECONDS,
-      botDelayMs: 900,
+      botDelayMs: 800,
       quickFillMs: 10_000,
       onPersist: (code, snap) => persistence.queue(code, snap),
       onFinish: (g) => {

@@ -16,3 +16,12 @@ body { @apply min-h-dvh text-slate-900 dark:text-slate-100; background: radial-g
 .board-box { width: 100%; max-width: min(100%, calc(100dvh - 300px)); min-width: min(100%, 280px); margin-inline: auto; }
 /* ...but never so wide that the two side columns (seats, dice, emoji/chat) are squeezed: they need about 200px each. */
 @media (min-aspect-ratio: 5/4) { .board-box { width: min(calc(100dvh - 24px), 760px, calc(100vw - 400px)); max-width: none; min-width: 0; } }
+
+/* ---- 3D dice (components/Dice.tsx): a hop while rolling, a gentle pulse when it is your turn ---- */
+@keyframes dice-hop { 0% { translate: 0 0; scale: 1; } 35% { translate: 0 -22%; scale: 1.18; } 70% { translate: 0 0; scale: .95; } 85% { translate: 0 -6%; scale: 1.03; } 100% { translate: 0 0; scale: 1; } }
+@keyframes dice-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.07; } }
+.dice-hop { animation: dice-hop 640ms ease-out; }
+.dice-ready { animation: dice-pulse 1.2s ease-in-out infinite; }
+.dice-hop .dice-shadow { animation: dice-shade 640ms ease-out; }
+@keyframes dice-shade { 35% { transform: translateX(-50%) scale(.55); opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .dice-hop, .dice-ready, .dice-hop .dice-shadow { animation: none; } }

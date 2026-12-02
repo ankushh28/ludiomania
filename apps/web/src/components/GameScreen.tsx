@@ -20,6 +20,8 @@ export interface GameScreenProps {
   userId: string | undefined;
   shown: ShownTokens;
   dice: { color: Color; value: number; key: number } | null;
+  /** Every player's latest roll: it stays next to their seat until they roll again, so you can always see what they got. */
+  lastRolls: Partial<Record<Color, { value: number; key: number }>>;
   rolling: boolean;
   cutFlash: { color: Color; token: number; key: number } | null;
   movable: { color: Color; token: number }[];
@@ -98,10 +100,10 @@ function SeatBadge({ m, active, secondsLeft, total, rank, reaction, isMe, onClic
 }
 
 /** The die as shown next to an opponent while it is their turn. */
-function OpponentDice({ value, rolling, color, skin }: { value: number; rolling: boolean; color: string; skin?: Skin }) {
+function OpponentDice({ value, rolling, active, color, skin, size = 40 }: { value: number; rolling: boolean; active: boolean; color: string; skin?: Skin; size?: number }) {
   return (
-    <div className="rounded-xl p-1 shadow-lg" style={{ background: color }}>
-      <Dice value={value} rolling={rolling} canRoll={false} color={color} onRoll={() => undefined} size={40} flat skin={skin} />
+    <div className={`rounded-xl p-1 shadow-lg transition-opacity duration-300 ${active ? 'opacity-100' : 'opacity-60'}`} style={{ background: color, boxShadow: active ? `0 0 0 2px #fff8, 0 0 14px ${color}` : undefined }}>
+      <Dice value={value} rolling={rolling} canRoll={false} color={color} onRoll={() => undefined} size={size} flat skin={skin} />
     </div>
   );
 }
@@ -151,8 +153,8 @@ export function GameScreen(p: GameScreenProps) {
     if (!m) return <div className="h-14 w-14" />;
     const active = turnSeat?.userId === m.userId;
     const isMe = m.userId === userId;
-    const showDie = active && !isMe && p.dice?.color === m.color;
-    const die = showDie ? <OpponentDice value={p.dice!.value} rolling={p.rolling} color={COLOR_HEX[m.color!].base} skin={p.diceSkin} /> : null;
+    const last = p.lastRolls[m.color!];
+    const die = !isMe && last ? <OpponentDice value={last.value} rolling={p.rolling && p.dice?.color === m.color} active={active} color={COLOR_HEX[m.color!].base} skin={p.diceSkin} /> : null;
     return (
       <div className={`flex items-center gap-2 ${align === 'right' ? 'flex-row-reverse' : ''}`}>
         <SeatBadge m={m} active={active} secondsLeft={p.secondsLeft} total={room.turnSeconds} rank={rankOf(m.color)} reaction={reactions[m.userId]} isMe={isMe}
@@ -228,6 +230,9 @@ export function GameScreen(p: GameScreenProps) {
                   </span>
                   <span className="mt-1 block text-[11px] font-semibold text-white/60">{active ? (isMe ? 'Your turn' : 'Playing…') : rank > 0 ? `Finished #${rank}` : 'Waiting'}</span>
                 </span>
+                {!isMe && p.lastRolls[m.color!] && (
+                  <OpponentDice value={p.lastRolls[m.color!]!.value} rolling={p.rolling && p.dice?.color === m.color} active={active} color={c} skin={p.diceSkin} size={44} />
+                )}
                 <AnimatePresence>
                   {reactions[m.userId] && (
                     <motion.span key={reactions[m.userId]} initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1.2 }} exit={{ opacity: 0 }} className="absolute -right-2 -top-3 text-3xl drop-shadow">{reactions[m.userId]}</motion.span>
@@ -337,7 +342,7 @@ export function GameScreen(p: GameScreenProps) {
                   </>
                 )}
                 <div className={`rounded-2xl p-1.5 shadow-xl transition ${canRoll ? 'opacity-100' : 'opacity-70'}`} style={{ background: myColor, boxShadow: canRoll ? `0 0 0 3px rgba(255,255,255,.55), 0 0 22px ${myColor}` : undefined }}>
-                  <Dice value={myTurn ? (p.dice?.color === me?.color ? p.dice.value : state.dice) : p.dice?.color === me?.color ? p.dice.value : null} rolling={p.rolling} canRoll={canRoll} color={myColor} size={58} flat skin={p.diceSkin}
+                  <Dice value={myTurn ? (p.dice?.color === me?.color ? p.dice.value : state.dice) : p.dice?.color === me?.color ? p.dice.value : null} rolling={p.rolling && p.dice?.color === me?.color} canRoll={canRoll} color={myColor} size={58} flat skin={p.diceSkin}
                     onRoll={() => { play('click'); p.onRoll(); }} />
                 </div>
               </div>

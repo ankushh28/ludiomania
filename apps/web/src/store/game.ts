@@ -17,6 +17,8 @@ interface GameStore {
   /** Token positions currently drawn; trails `state` while events animate. */
   shown: Tokens;
   dice: { color: Color; value: number; key: number } | null;
+  /** The latest roll of every player, kept on screen next to their seat until they roll again. */
+  lastRolls: Partial<Record<Color, { value: number; key: number }>>;
   rolling: boolean;
   cutFlash: { color: Color; token: number; key: number } | null;
   celebrate: boolean;
@@ -26,7 +28,7 @@ interface GameStore {
 }
 
 const initial = {
-  room: null, state: null, shown: {} as Tokens, dice: null, rolling: false, cutFlash: null,
+  room: null, state: null, shown: {} as Tokens, dice: null, lastRolls: {}, rolling: false, cutFlash: null,
   celebrate: false, chat: [] as ChatMessage[], typing: null,
 };
 
@@ -37,7 +39,8 @@ export const useGame = create<GameStore>()((set) => ({
   reset: () => set({ ...initial }),
 }));
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Animation pacing. When events pile up (a slow phone or a background tab) everything speeds up so the board never lags far behind the game. */
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, queue.length > 6 ? ms * 0.25 : queue.length > 3 ? ms * 0.5 : ms));
 let queue: GameEvent[] = [];
 let running = false;
 let diceKey = 0;
@@ -61,8 +64,8 @@ async function run() {
       case 'rolled':
         play('dice');
         vibrate(40);
-        useGame.setState({ rolling: true, dice: { color: ev.color, value: ev.value, key: ++diceKey } });
-        await sleep(750);
+        useGame.setState((st) => ({ rolling: true, dice: { color: ev.color, value: ev.value, key: ++diceKey }, lastRolls: { ...st.lastRolls, [ev.color]: { value: ev.value, key: diceKey } } }));
+        await sleep(650);
         useGame.setState({ rolling: false });
         if (ev.value === 6) play('six');
         else if (ev.value === 1 && ev.color === myColor()) play('one');
@@ -75,14 +78,14 @@ async function run() {
           shown[ev.color] = toks;
           useGame.setState({ shown });
           play('enter');
-          await sleep(260);
+          await sleep(200);
         } else {
           for (let p = ev.from + 1; p <= ev.to; p++) {
             const cur = clone(useGame.getState().shown);
             cur[ev.color]![ev.token] = p;
             useGame.setState({ shown: cur });
             play('step');
-            await sleep(170);
+            await sleep(120);
           }
         }
         break;
@@ -91,21 +94,21 @@ async function run() {
         play(ev.color === myColor() ? 'gotCut' : 'cut');
         vibrate([60, 40, 60]);
         useGame.setState({ cutFlash: { color: ev.color, token: ev.token, key: ++diceKey } });
-        await sleep(450);
+        await sleep(380);
         const shown = clone(useGame.getState().shown);
         shown[ev.color]![ev.token] = -1;
         useGame.setState({ shown });
-        await sleep(250);
+        await sleep(180);
         break;
       }
       case 'finishedToken':
         play('home');
-        await sleep(300);
+        await sleep(220);
         break;
       case 'skipped':
         if (ev.reason === 'three-sixes') play('threeSixes');
         else if (ev.color === myColor()) play('skip');
-        await sleep(450);
+        await sleep(500);
         break;
       case 'gameOver':
         useGame.setState({ celebrate: true });

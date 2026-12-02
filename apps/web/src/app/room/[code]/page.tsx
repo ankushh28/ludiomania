@@ -37,7 +37,7 @@ export default function RoomPage() {
   const user = useAuth((s) => s.user);
   const token = useAuth((s) => s.token);
   const hydrated = useAuth((s) => s.hydrated);
-  const { room, state, shown, dice, rolling, cutFlash, celebrate, chat, typing, connected } = useGame();
+  const { room, state, shown, dice, lastRolls, rolling, cutFlash, celebrate, chat, typing, connected } = useGame();
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
@@ -120,7 +120,18 @@ export default function RoomPage() {
     setError(null);
     try { await fn(s); } catch (e) { setError((e as Error).message); }
   };
-  const roll = () => act((s) => request((cb) => s.emit('game:roll', cb)));
+  // Start the dice tumbling at once; the server's answer (about one round trip later) lands the final face.
+  const roll = async () => {
+    const mine = me?.color;
+    useGame.setState((st) => (mine ? { rolling: true, dice: { color: mine, value: st.dice?.color === mine ? st.dice.value : 1, key: st.dice?.key ?? 0 } } : { rolling: true }));
+    try {
+      await request((cb) => getSocket()!.emit('game:roll', cb));
+      setError(null);
+    } catch (e) {
+      useGame.setState({ rolling: false });
+      setError((e as Error).message);
+    }
+  };
   const move = (t: number) => act((s) => request((cb) => s.emit('game:move', { token: t }, cb)));
   const leave = async () => {
     await act((s) => request((cb) => s.emit('room:leave', cb)));
@@ -174,7 +185,7 @@ export default function RoomPage() {
     return (
       <>
         <GameScreen
-          room={room} state={state} me={me} userId={user?.id} shown={shown} dice={dice} rolling={rolling} cutFlash={cutFlash} movable={movable}
+          room={room} state={state} me={me} userId={user?.id} shown={shown} dice={dice} lastRolls={lastRolls} rolling={rolling} cutFlash={cutFlash} movable={movable}
           secondsLeft={secondsLeft} theme={theme} diceSkin={diceSkin} looks={looks} emojis={emojis} chat={chat} typing={typing} connected={connected} error={error}
           onRoll={() => void roll()} onPick={(t) => void move(t)} onLeave={leave} onSend={(t, emoji) => send(t, emoji)}
           onTyping={() => getSocket()?.emit('chat:typing')} onReport={(m) => setReporting({ userId: m.userId, name: m.name, roomCode: room.code })}
