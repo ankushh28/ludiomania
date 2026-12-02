@@ -10,6 +10,7 @@ import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
 import { PageBanner } from '@/components/PageBanner';
+import { useT } from '@/lib/i18n';
 import { play, vibrate } from '@/lib/sound';
 
 interface SpinStatus { canSpinFree: boolean; nextFreeSpinAt: number | null; extraSpinDiamonds: number }
@@ -57,6 +58,7 @@ function useCountdown(until: number | null) {
 const fmt = (ms: number) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m ${s % 60}s`; };
 
 export default function RewardsPage() {
+  const t = useT();
   const router = useRouter();
   const qc = useQueryClient();
   const { token, user, setUser } = useAuth();
@@ -107,7 +109,7 @@ export default function RewardsPage() {
   return (
     <>
       <TopBar />
-      <PageBanner icon="🎁" title="Rewards" tone="green" subtitle="Spin the wheel, claim your daily bonus and finish missions." />
+      <PageBanner icon="🎁" title={t('page.rewards.title')} tone="green" subtitle={t('page.rewards.sub')} />
       <div className="grid gap-4 md:grid-cols-2">
         <section className="glass space-y-4 p-6">
           <h2 className="text-xl font-extrabold">🎡 Lucky Spin</h2>

@@ -9,25 +9,30 @@ import { useSettings } from '@/store/settings';
 import { useGame } from '@/store/game';
 import { play } from '@/lib/sound';
 import { Logo, LogoMark } from '@/components/Logo';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { useT, type MessageKey } from '@/lib/i18n';
 
-interface NavItem { href: string; label: string; icon: string }
+/** `key` is a translated label; `label` is for the few entries that are not translated (staff pages). */
+interface NavItem { href: string; key?: MessageKey; label?: string; icon: string }
 
-const HOME: NavItem = { href: '/', label: 'Home', icon: '🏠' };
+const HOME: NavItem = { href: '/', key: 'nav.home', icon: '🏠' };
 const MAIN: NavItem[] = [
-  { href: '/tournaments', label: 'Tournaments', icon: '🏆' },
-  { href: '/store', label: 'Store', icon: '🛍️' },
-  { href: '/friends', label: 'Friends', icon: '👥' },
+  { href: '/tournaments', key: 'nav.tournaments', icon: '🏆' },
+  { href: '/store', key: 'nav.store', icon: '🛍️' },
+  { href: '/friends', key: 'nav.friends', icon: '👥' },
 ];
 const MORE: NavItem[] = [
-  { href: '/watch', label: 'Watch', icon: '👀' },
-  { href: '/rewards', label: 'Rewards', icon: '🎁' },
-  { href: '/achievements', label: 'Achievements', icon: '🏅' },
-  { href: '/leaderboard', label: 'Leaderboard', icon: '📊' },
-  { href: '/profile', label: 'Profile', icon: '👤' },
+  { href: '/watch', key: 'nav.watch', icon: '👀' },
+  { href: '/rewards', key: 'nav.rewards', icon: '🎁' },
+  { href: '/achievements', key: 'nav.achievements', icon: '🏅' },
+  { href: '/leaderboard', key: 'nav.leaderboard', icon: '📊' },
+  { href: '/profile', key: 'nav.profile', icon: '👤' },
 ];
 
 /** The game HUD: logo, navigation, coins and gems. On phones the navigation moves to a bottom tab bar, like a mobile game. */
 export function TopBar() {
+  const t = useT();
+  const text = (l: NavItem) => (l.key ? t(l.key) : l.label ?? '');
   const user = useAuth((s) => s.user);
   const { theme, sfx, music, set } = useSettings();
   const connected = useGame((s) => s.connected);
@@ -59,9 +64,9 @@ export function TopBar() {
 
           <nav aria-label="Main" className="ml-2 hidden flex-1 items-center justify-center gap-1 lg:flex">
             {all.map((l) => (
-              <Link key={l.href} href={l.href} title={l.label} aria-current={isOn(l.href) ? 'page' : undefined} onClick={() => play('click')}
+              <Link key={l.href} href={l.href} title={text(l)} aria-current={isOn(l.href) ? 'page' : undefined} onClick={() => play('click')}
                 className={`flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-extrabold transition ${isOn(l.href) ? 'tab-on !px-2.5 !py-2' : 'opacity-80 hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/10'}`}>
-                <span aria-hidden="true" className="text-base">{l.icon}</span><span className={isOn(l.href) ? 'inline' : 'hidden 2xl:inline'}>{l.label}</span>
+                <span aria-hidden="true" className="text-base">{l.icon}</span><span className={isOn(l.href) ? 'inline' : 'hidden 2xl:inline'}>{text(l)}</span>
               </Link>
             ))}
           </nav>
@@ -74,6 +79,7 @@ export function TopBar() {
               </>
             )}
             <span title={connected ? `Connected${latency ? ` · ${latency}ms` : ''}` : 'Reconnecting…'} className={`h-3 w-3 shrink-0 rounded-full ${connected ? 'bg-green-500' : 'animate-pulse bg-red-500'}`} />
+            <LanguageSwitch className={`${icon} !w-auto px-3 text-sm font-black`} />
             <button aria-label="Toggle sound effects" className={icon} onClick={() => set({ sfx: !sfx })}>{sfx ? '🔊' : '🔇'}</button>
             <button aria-label="Toggle music" className={`${icon} hidden sm:grid`} onClick={() => set({ music: !music })}>{music ? '🎵' : '🎶'}</button>
             <button aria-label="Toggle theme" className={`${icon} hidden sm:grid`} onClick={() => set({ theme: theme === 'dark' ? 'light' : 'dark' })}>{theme === 'dark' ? '🌙' : '☀️'}</button>
@@ -89,14 +95,14 @@ export function TopBar() {
               <li key={l.href}>
                 <Link href={l.href} aria-current={isOn(l.href) ? 'page' : undefined} onClick={() => play('click')}
                   className={`flex flex-col items-center rounded-xl py-1 text-[11px] font-extrabold ${isOn(l.href) ? 'bg-gradient-to-b from-amber-300 to-orange-500 text-orange-950' : 'text-white/75'}`}>
-                  <span className="text-xl leading-none" aria-hidden="true">{l.icon}</span>{l.label === 'Tournaments' ? 'Cups' : l.label}
+                  <span className="text-xl leading-none" aria-hidden="true">{l.icon}</span>{l.href === '/tournaments' ? t('nav.cups') : text(l)}
                 </Link>
               </li>
             ))}
             <li>
               <button type="button" aria-expanded={open} aria-controls="more-menu" onClick={() => { play('click'); setOpen((o) => !o); }}
                 className={`flex w-full flex-col items-center rounded-xl py-1 text-[11px] font-extrabold ${open || more.some((m) => isOn(m.href)) ? 'bg-gradient-to-b from-amber-300 to-orange-500 text-orange-950' : 'text-white/75'}`}>
-                <span className="text-xl leading-none" aria-hidden="true">{open ? '✕' : '☰'}</span>More
+                <span className="text-xl leading-none" aria-hidden="true">{open ? '✕' : '☰'}</span>{t('nav.more')}
               </button>
             </li>
           </ul>
@@ -110,7 +116,7 @@ export function TopBar() {
               <div className="grid grid-cols-2 gap-2">
                 {more.map((l) => (
                   <Link key={l.href} href={l.href} role="menuitem" onClick={() => play('click')}
-                    className={`flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-extrabold ${isOn(l.href) ? 'tab-on' : 'bg-white/10'}`}><span aria-hidden="true" className="text-xl">{l.icon}</span>{l.label}</Link>
+                    className={`flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-extrabold ${isOn(l.href) ? 'tab-on' : 'bg-white/10'}`}><span aria-hidden="true" className="text-xl">{l.icon}</span>{text(l)}</Link>
                 ))}
                 <button type="button" role="menuitem" className="flex items-center gap-2 rounded-2xl bg-white/10 px-4 py-3 text-sm font-extrabold" onClick={() => set({ music: !music })}><span aria-hidden="true" className="text-xl">{music ? '🎵' : '🎶'}</span>{music ? 'Music on' : 'Music off'}</button>
                 <button type="button" role="menuitem" className="flex items-center gap-2 rounded-2xl bg-white/10 px-4 py-3 text-sm font-extrabold" onClick={() => set({ theme: theme === 'dark' ? 'light' : 'dark' })}><span aria-hidden="true" className="text-xl">{theme === 'dark' ? '🌙' : '☀️'}</span>{theme === 'dark' ? 'Dark' : 'Light'}</button>

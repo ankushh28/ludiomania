@@ -8,11 +8,13 @@ import { useAuth } from '@/store/auth';
 import { play } from '@/lib/sound';
 import { SocialButtons } from '@/components/SocialButtons';
 import { fetchProviders } from '@/lib/social';
+import { useT } from '@/lib/i18n';
 import { LogoMark } from '@/components/Logo';
 
 type Tab = 'guest' | 'login' | 'signup';
 
 export function AuthCard() {
+  const t = useT();
   const setSession = useAuth((s) => s.setSession);
   const [tab, setTab] = useState<Tab>('guest');
   const [name, setName] = useState('');
@@ -55,32 +57,32 @@ export function AuthCard() {
       className="glass mx-auto w-full max-w-md space-y-4 p-6"
     >
       <motion.div animate={{ rotate: [0, 8, -8, 0] }} transition={{ repeat: Infinity, duration: 3 }} className="flex justify-center"><LogoMark size={72} /></motion.div>
-      <h2 className="text-center text-3xl font-extrabold">Play Ludomania</h2>
+      <h2 className="text-center text-3xl font-extrabold">{t('auth.title')}</h2>
       <div className="grid grid-cols-3 gap-2 rounded-2xl bg-black/10 p-1 text-sm font-bold">
-        {(['guest', 'login', 'signup'] as Tab[]).map((t) => (
-          <button key={t} type="button" onClick={() => { play('click'); setTab(t); setNeedCode(false); setCode(''); auth.reset(); }}
-            className={`rounded-xl py-2 capitalize transition ${tab === t ? 'bg-white text-slate-900 shadow' : ''}`}>
-            {t === 'guest' ? 'Guest' : t === 'login' ? 'Log in' : 'Sign up'}
+        {(['guest', 'login', 'signup'] as Tab[]).map((tabName) => (
+          <button key={tabName} type="button" onClick={() => { play('click'); setTab(tabName); setNeedCode(false); setCode(''); auth.reset(); }}
+            className={`rounded-xl py-2 capitalize transition ${tab === tabName ? 'bg-white text-slate-900 shadow' : ''}`}>
+            {tabName === 'guest' ? t('auth.guest') : tabName === 'login' ? t('auth.login') : t('auth.signup')}
           </button>
         ))}
       </div>
       {(tab === 'guest' || tab === 'signup') && (
-        <input className="input" placeholder={tab === 'guest' ? 'Nickname (optional)' : 'Nickname'} value={name} minLength={2} maxLength={24}
+        <input className="input" placeholder={tab === 'guest' ? t('auth.nicknameOptional') : t('auth.nickname')} value={name} minLength={2} maxLength={24}
           required={tab === 'signup'} onChange={(e) => setName(e.target.value)} />
       )}
       {tab !== 'guest' && (
         <>
-          <input className="input" type="email" placeholder="Email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          <input className="input" type="password" placeholder="Password (8+ characters)" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input className="input" type="email" placeholder={t('auth.email')} required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="input" type="password" placeholder={t('auth.password')} required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
         </>
       )}
       {tab === 'login' && needCode && (
         <input className="input" inputMode="numeric" autoComplete="one-time-code" autoFocus placeholder="6-digit code (or a recovery code)" aria-label="Two-factor code"
           value={code} maxLength={40} onChange={(e) => setCode(e.target.value)} />
       )}
-      {tab === 'login' && providers?.email && <p className="text-right text-sm"><Link href="/forgot-password" className="font-semibold underline">Forgot password?</Link></p>}
+      {tab === 'login' && providers?.email && <p className="text-right text-sm"><Link href="/forgot-password" className="font-semibold underline">{t('auth.forgot')}</Link></p>}
       {auth.error && !(auth.error instanceof ApiError && auth.error.code === 'TOTP_REQUIRED') && <p role="alert" className="rounded-xl bg-red-500/20 p-3 text-sm text-red-600 dark:text-red-300">{auth.error.message}</p>}
-      <button className="btn w-full" disabled={auth.isPending}>{auth.isPending ? 'Please wait…' : tab === 'guest' ? 'Play as guest' : tab === 'login' ? 'Log in' : 'Create account'}</button>
+      <button className="btn w-full" disabled={auth.isPending}>{auth.isPending ? t('auth.pleaseWait') : tab === 'guest' ? t('auth.playAsGuest') : tab === 'login' ? t('auth.login') : t('auth.createAccount')}</button>
       <SocialButtons onSuccess={onSocial} />
     </motion.form>
   );

@@ -9,6 +9,7 @@ import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
 import { PageBanner } from '@/components/PageBanner';
+import { useT } from '@/lib/i18n';
 
 type Row = AchievementDef & { progress: number; unlockedAt: string | null };
 const TIER: Record<Tier, string> = { bronze: '#d97706', silver: '#94a3b8', gold: '#facc15' };
@@ -17,6 +18,7 @@ const TIER_TEXT: Record<Tier, string> = { bronze: '#b45309', silver: '#475569', 
 const FILTERS = ['all', 'unlocked', 'locked'] as const;
 
 export default function AchievementsPage() {
+  const t = useT();
   const router = useRouter();
   const token = useAuth((s) => s.token);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
@@ -32,7 +34,7 @@ export default function AchievementsPage() {
   return (
     <>
       <TopBar />
-      <PageBanner icon="🏅" title="Achievements" tone="rose" subtitle="Play, win and cut tokens to unlock them all.">
+      <PageBanner icon="🏅" title={t('page.achievements.title')} tone="rose" subtitle={t('page.achievements.sub')}>
         {data && <span className="chip bg-white/85">{done}/{data.length} unlocked</span>}
       </PageBanner>
       {data && (

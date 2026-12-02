@@ -9,6 +9,8 @@ export interface Guide {
   h1: string;
   description: string;
   keywords: string[];
+  /** Path of the Hindi version of this guide, when there is one (used for hreflang). */
+  hi?: string;
   /** ISO date the content was last reviewed: shown on the page, in structured data and in the sitemap. */
   updated: string;
 }
@@ -28,6 +30,7 @@ export const GUIDES: Guide[] = [
     h1: 'How to Play Ludo: The Complete Rules',
     description: 'Learn the rules of Ludo in minutes: how to get a token out, move, capture, use safe squares, get extra turns and win. Includes the three-sixes rule and 2, 3 and 4 player games.',
     keywords: ['how to play ludo', 'ludo rules', 'ludo game rules', 'ludo for beginners', 'ludo safe squares', 'ludo three sixes rule'],
+    hi: '/hi/how-to-play-ludo',
     updated: '2026-12-02',
   },
   {
@@ -68,7 +71,7 @@ export function guideMetadata(slug: string): Metadata {
     title: g.title,
     description: g.description,
     keywords: g.keywords,
-    alternates: { canonical: `/${g.slug}` },
+    alternates: { canonical: `/${g.slug}`, ...(g.hi ? { languages: { en: `/${g.slug}`, hi: g.hi, 'x-default': `/${g.slug}` } } : {}) },
     openGraph: { type: 'article', title: `${g.title} | ${SITE.name}`, description: g.description, url: `/${g.slug}`, publishedTime: g.updated, modifiedTime: g.updated },
     twitter: { card: 'summary_large_image', title: g.title, description: g.description },
   };

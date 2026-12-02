@@ -8,7 +8,7 @@
   "scripts": {
     "dev:server": "npm run dev -w @ludo/server",
     "dev:web": "npm run dev -w @ludo/web",
-    "test": "npm test -w @ludo/shared -w @ludo/server",
+    "test": "npm test -w @ludo/shared -w @ludo/server -w @ludo/web",
     "typecheck": "npm run typecheck -w @ludo/shared -w @ludo/server -w @ludo/web",
     "build": "npm run build -w @ludo/web",
     "test:coverage": "npm run test:coverage -w @ludo/shared -w @ludo/server",

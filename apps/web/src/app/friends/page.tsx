@@ -8,6 +8,7 @@ import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
 import { PageBanner } from '@/components/PageBanner';
+import { useT } from '@/lib/i18n';
 import { Avatar } from '@/components/Avatar';
 import { play } from '@/lib/sound';
 
@@ -23,6 +24,7 @@ const FriendAvatar = ({ f }: { f: Friend }) => (
 );
 
 export default function FriendsPage() {
+  const t = useT();
   const router = useRouter();
   const qc = useQueryClient();
   const token = useAuth((s) => s.token);
@@ -52,7 +54,7 @@ export default function FriendsPage() {
   return (
     <>
       <TopBar />
-      <PageBanner icon="👥" title="Friends" tone="blue" subtitle="Find players, add friends and invite them to a game." />
+      <PageBanner icon="👥" title={t('page.friends.title')} tone="blue" subtitle={t('page.friends.sub')} />
       {msg && <p role="alert" className="mb-3 rounded-2xl bg-red-500/20 p-3 text-sm text-red-600 dark:text-red-300">{msg}</p>}
       <div className="grid gap-4 md:grid-cols-2">
         <section className="glass space-y-3 p-5">

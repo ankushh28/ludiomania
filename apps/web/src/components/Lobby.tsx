@@ -9,6 +9,7 @@ import { api, LeaderRow } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { getSocket, request } from '@/lib/socket';
 import { play } from '@/lib/sound';
+import { useT, type MessageKey } from '@/lib/i18n';
 import { AnnouncementBanner } from '@/components/AnnouncementBanner';
 import { Avatar } from '@/components/Avatar';
 import { Dice } from '@/components/Dice';
@@ -59,18 +60,19 @@ function IdleDice({ size }: { size: number }) {
   );
 }
 
-const TILES = [
-  { href: '/tournaments', icon: '🏆', title: 'Tournaments', sub: 'Knockout brackets, coin prizes', from: '#f59e0b', to: '#ef4444' },
-  { href: '/rewards', icon: '🎡', title: 'Spin & missions', sub: 'Lucky wheel, daily goals', from: '#10b981', to: '#06b6d4' },
-  { href: '/store', icon: '🛍️', title: 'Store', sub: 'Boards, dice, tokens', from: '#3b82f6', to: '#6366f1' },
-  { href: '/friends', icon: '👥', title: 'Friends', sub: 'Invite and chat', from: '#ec4899', to: '#f43f5e' },
-  { href: '/watch', icon: '👀', title: 'Watch live', sub: 'Spectate public games', from: '#0ea5e9', to: '#6366f1' },
-  { href: '/achievements', icon: '🏅', title: 'Achievements', sub: 'Collect them all', from: '#eab308', to: '#84cc16' },
-] as const;
+const TILES: { href: string; icon: string; title: MessageKey; sub: MessageKey; from: string; to: string }[] = [
+  { href: '/tournaments', icon: '🏆', title: 'nav.tournaments', sub: 'lobby.tile.tournaments', from: '#f59e0b', to: '#ef4444' },
+  { href: '/rewards', icon: '🎡', title: 'lobby.tile.rewardsTitle', sub: 'lobby.tile.rewards', from: '#10b981', to: '#06b6d4' },
+  { href: '/store', icon: '🛍️', title: 'nav.store', sub: 'lobby.tile.store', from: '#3b82f6', to: '#6366f1' },
+  { href: '/friends', icon: '👥', title: 'nav.friends', sub: 'lobby.tile.friends', from: '#ec4899', to: '#f43f5e' },
+  { href: '/watch', icon: '👀', title: 'lobby.tile.watchTitle', sub: 'lobby.tile.watch', from: '#0ea5e9', to: '#6366f1' },
+  { href: '/achievements', icon: '🏅', title: 'nav.achievements', sub: 'lobby.tile.achievements', from: '#eab308', to: '#84cc16' },
+];
 
 /** The signed-in home screen: player card, a big play stage, shortcut tiles and the top players. */
 export function Lobby() {
   const router = useRouter();
+  const t = useT();
   const user = useAuth((s) => s.user)!;
   const setUser = useAuth((s) => s.setUser);
   const [players, setPlayers] = useState(4);
@@ -134,7 +136,7 @@ export function Lobby() {
             </div>
             <div className="min-w-0">
               <h2 className="truncate text-xl font-extrabold">{user.name}</h2>
-              <p className="text-xs font-semibold opacity-70">{xpInLevel}/{XP_PER_LEVEL} XP to level {user.level + 1}</p>
+              <p className="text-xs font-semibold opacity-70">{t('lobby.xpToLevel', { xp: xpInLevel, max: XP_PER_LEVEL, level: user.level + 1 })}</p>
               <div className="mt-2 flex gap-2 text-sm font-bold">
                 <span className="rounded-full bg-amber-400/90 px-2.5 py-0.5 text-slate-900">🪙 {user.coins}</span>
                 <span className="rounded-full bg-sky-400/90 px-2.5 py-0.5 text-slate-900">💎 {user.diamonds}</span>
@@ -142,14 +144,14 @@ export function Lobby() {
             </div>
           </div>
           <dl className="grid grid-cols-3 gap-2 text-center">
-            {[['Played', user.stats.played], ['Won', user.stats.won], ['Win rate', `${winRate}%`]].map(([k, v]) => (
+            {[[t('lobby.played'), user.stats.played], [t('lobby.won'), user.stats.won], [t('lobby.winRate'), `${winRate}%`]].map(([k, v]) => (
               <div key={k} className="rounded-2xl bg-black/10 py-2 dark:bg-white/10"><dd className="text-lg font-black">{v}</dd><dt className="text-[11px] font-semibold uppercase tracking-wide opacity-70">{k}</dt></div>
             ))}
           </dl>
-          <motion.button whileTap={{ scale: 0.97 }} className="btn w-full" disabled={daily.isPending} onClick={() => daily.mutate()}>🎁 Claim daily reward</motion.button>
+          <motion.button whileTap={{ scale: 0.97 }} className="btn w-full" disabled={daily.isPending} onClick={() => daily.mutate()}>🎁 {t('lobby.claimDaily')}</motion.button>
           <div className="grid grid-cols-2 gap-2">
-            <Link href="/profile" className="btn-ghost !px-3 !py-2 text-sm">👤 Profile</Link>
-            <Link href="/leaderboard" className="btn-ghost !px-3 !py-2 text-sm">📊 Rankings</Link>
+            <Link href="/profile" className="btn-ghost !px-3 !py-2 text-sm">👤 {t('lobby.profile')}</Link>
+            <Link href="/leaderboard" className="btn-ghost !px-3 !py-2 text-sm">📊 {t('lobby.rankings')}</Link>
           </div>
         </motion.aside>
 
@@ -159,18 +161,18 @@ export function Lobby() {
             <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-72 w-72 opacity-25 sm:h-96 sm:w-96"><BoardArt /></div>
             <div className="relative grid gap-6 sm:grid-cols-[1fr_auto] sm:items-center">
               <div className="space-y-4">
-                <p className="text-sm font-bold uppercase tracking-widest text-pink-200">Welcome back</p>
-                <h1 className="text-3xl font-black leading-tight sm:text-4xl">Ready to roll, {user.name}?</h1>
+                <p className="text-sm font-bold uppercase tracking-widest text-pink-200">{t('lobby.welcomeBack')}</p>
+                <h1 className="text-3xl font-black leading-tight sm:text-4xl">{t('lobby.readyToRoll', { name: user.name })}</h1>
                 <div className="grid max-w-md grid-cols-2 gap-3">
                   <div>
-                    <p className="mb-1 text-xs font-bold uppercase tracking-wide text-white/60">Players</p>
+                    <p className="mb-1 text-xs font-bold uppercase tracking-wide text-white/60">{t('lobby.players')}</p>
                     <div className="flex gap-1 rounded-2xl bg-black/30 p-1">{[2, 3, 4].map((n) => <button key={n} type="button" className={seg(players === n)} onClick={() => { play('click'); setPlayers(n); }}>{n}</button>)}</div>
                   </div>
                   <div>
-                    <p className="mb-1 text-xs font-bold uppercase tracking-wide text-white/60">Mode</p>
+                    <p className="mb-1 text-xs font-bold uppercase tracking-wide text-white/60">{t('lobby.mode')}</p>
                     <div className="flex gap-1 rounded-2xl bg-black/30 p-1">
-                      <button type="button" className={seg(mode === 'classic')} onClick={() => { play('click'); setMode('classic'); }}>Classic</button>
-                      <button type="button" className={seg(mode === 'master')} onClick={() => { play('click'); setMode('master'); }} title="Cut a token before you can enter home">Master</button>
+                      <button type="button" className={seg(mode === 'classic')} onClick={() => { play('click'); setMode('classic'); }}>{t('lobby.classic')}</button>
+                      <button type="button" className={seg(mode === 'master')} onClick={() => { play('click'); setMode('master'); }} title="Cut a token before you can enter home">{t('lobby.master')}</button>
                     </div>
                   </div>
                 </div>
@@ -181,24 +183,24 @@ export function Lobby() {
             <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }} disabled={busy} onClick={quick}
               className="relative mt-6 flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-lime-400 to-emerald-500 py-5 text-2xl font-black uppercase tracking-wider text-slate-900 shadow-[0_8px_0_#047857,0_16px_40px_rgba(16,185,129,.45)] transition active:translate-y-1 active:shadow-[0_3px_0_#047857] disabled:opacity-60">
               <motion.span aria-hidden="true" className="absolute inset-y-0 -left-1/3 w-1/4 skew-x-[-20deg] bg-white/40" animate={{ left: ['-30%', '130%'] }} transition={{ repeat: Infinity, duration: 2.6, repeatDelay: 1.4 }} />
-              <span aria-hidden="true">⚡</span> {busy ? 'Finding a table…' : 'Play now'}
+              <span aria-hidden="true">⚡</span> {busy ? t('lobby.findingTable') : t('lobby.playNow')}
             </motion.button>
-            <p className="mt-2 text-center text-xs text-white/60">Online players, bots fill empty seats</p>
+            <p className="mt-2 text-center text-xs text-white/60">{t('lobby.botsFill')}</p>
 
             <div className="relative mt-5 grid gap-3 sm:grid-cols-2">
               <motion.button whileHover={{ y: -3 }} whileTap={{ scale: 0.97 }} disabled={busy} onClick={vsComputer} className="rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 p-4 text-left shadow-lg disabled:opacity-60">
-                <span className="text-2xl" aria-hidden="true">🤖</span><span className="block font-extrabold">Play vs computer</span><span className="text-xs text-white/75">Start instantly, no waiting</span>
+                <span className="text-2xl" aria-hidden="true">🤖</span><span className="block font-extrabold">{t('lobby.vsComputer')}</span><span className="text-xs text-white/75">{t('lobby.vsComputerSub')}</span>
               </motion.button>
               <motion.button whileHover={{ y: -3 }} whileTap={{ scale: 0.97 }} disabled={busy} onClick={privateRoom} className="rounded-2xl bg-gradient-to-br from-fuchsia-500 to-rose-500 p-4 text-left shadow-lg disabled:opacity-60">
-                <span className="text-2xl" aria-hidden="true">🔒</span><span className="block font-extrabold">Private room</span><span className="text-xs text-white/75">Share a code with friends</span>
+                <span className="text-2xl" aria-hidden="true">🔒</span><span className="block font-extrabold">{t('lobby.privateRoom')}</span><span className="text-xs text-white/75">{t('lobby.privateRoomSub')}</span>
               </motion.button>
             </div>
 
             <div className="relative mt-4 flex gap-2">
-              <input aria-label="Room code" className="input !bg-white/10 uppercase tracking-widest !text-white placeholder:normal-case placeholder:tracking-normal placeholder:text-white/40" placeholder="Have a room code?" maxLength={8} value={code} onChange={(e) => setCode(e.target.value)}
+              <input aria-label="Room code" className="input !bg-white/10 uppercase tracking-widest !text-white placeholder:normal-case placeholder:tracking-normal placeholder:text-white/40" placeholder={t('lobby.roomCode')} maxLength={8} value={code} onChange={(e) => setCode(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && code.trim().length >= 4) void join(); }} />
-              <button type="button" className="btn !px-5" disabled={busy || code.trim().length < 4} onClick={join}>Join</button>
-              <button type="button" className="btn-ghost !border-white/20 !bg-white/10 !px-4 !text-white" disabled={busy || code.trim().length < 4} onClick={spectate}>Watch</button>
+              <button type="button" className="btn !px-5" disabled={busy || code.trim().length < 4} onClick={join}>{t('lobby.join')}</button>
+              <button type="button" className="btn-ghost !border-white/20 !bg-white/10 !px-4 !text-white" disabled={busy || code.trim().length < 4} onClick={spectate}>{t('lobby.watch')}</button>
             </div>
           </div>
 
@@ -212,9 +214,9 @@ export function Lobby() {
 
         {/* ---- top players ---- */}
         <motion.aside initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} aria-label="Top players" className="glass order-3 space-y-3 p-5">
-          <h2 className="flex items-center justify-between text-lg font-extrabold">🏆 Top players <Link href="/leaderboard" className="text-xs font-bold opacity-70 hover:opacity-100">See all</Link></h2>
+          <h2 className="flex items-center justify-between text-lg font-extrabold">🏆 {t('lobby.topPlayers')} <Link href="/leaderboard" className="text-xs font-bold opacity-70 hover:opacity-100">{t('lobby.seeAll')}</Link></h2>
           {board.isLoading && <p className="text-sm opacity-60">Loading…</p>}
-          {board.data?.length === 0 && <p className="text-sm opacity-70">No ranked players yet. Win a match to take the first place!</p>}
+          {board.data?.length === 0 && <p className="text-sm opacity-70">{t('lobby.noRanked')}</p>}
           <ol className="space-y-2">
             {board.data?.map((r, i) => (
               <li key={r.id} className={`flex items-center gap-3 rounded-2xl bg-black/10 p-2 dark:bg-white/10 ${r.id === user.id ? 'ring-2 ring-indigo-400' : ''}`}>
@@ -230,12 +232,12 @@ export function Lobby() {
 
       {/* ---- shortcut tiles ---- */}
       <nav aria-label="Explore" className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {TILES.map((t, i) => (
-          <motion.div key={t.href} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.06 }} whileHover={{ y: -6, rotate: -1 }} whileTap={{ scale: 0.96 }}>
-            <Link href={t.href} onClick={() => play('click')} className="block h-full rounded-2xl p-4 text-white shadow-lg ring-1 ring-white/20" style={{ background: `linear-gradient(135deg, ${t.from}, ${t.to})` }}>
-              <span className="text-3xl drop-shadow" aria-hidden="true">{t.icon}</span>
-              <span className="mt-2 block font-extrabold leading-tight">{t.title}</span>
-              <span className="text-[11px] font-medium text-white/80">{t.sub}</span>
+        {TILES.map((tile, i) => (
+          <motion.div key={tile.href} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.06 }} whileHover={{ y: -6, rotate: -1 }} whileTap={{ scale: 0.96 }}>
+            <Link href={tile.href} onClick={() => play('click')} className="block h-full rounded-2xl p-4 text-white shadow-lg ring-1 ring-white/20" style={{ background: `linear-gradient(135deg, ${tile.from}, ${tile.to})` }}>
+              <span className="text-3xl drop-shadow" aria-hidden="true">{tile.icon}</span>
+              <span className="mt-2 block font-extrabold leading-tight">{tile.title}</span>
+              <span className="text-[11px] font-medium text-white/80">{t(tile.sub)}</span>
             </Link>
           </motion.div>
         ))}

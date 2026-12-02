@@ -55,6 +55,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
   useEffect(() => setMusic(music), [music]);
+  const language = useSettings((s) => s.language);
+  useEffect(() => { document.documentElement.lang = language; }, [language]);
 
   // One switch for every animation: Framer Motion (through MotionConfig) and the CSS animations (through the data attribute).
   const motionPref = useSettings((s) => s.motion);

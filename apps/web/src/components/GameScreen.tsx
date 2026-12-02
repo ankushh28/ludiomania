@@ -10,6 +10,8 @@ import { Dice } from '@/components/Dice';
 import { useSettings } from '@/store/settings';
 import { play } from '@/lib/sound';
 import { Logo } from '@/components/Logo';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { useT } from '@/lib/i18n';
 
 type Skin = { face: string; pip: string; glow: string };
 type ShownTokens = Partial<Record<Color, number[]>>;
@@ -72,6 +74,7 @@ function TimerRing({ seconds, total }: { seconds: number; total: number }) {
 function SeatBadge({ m, active, secondsLeft, total, rank, reaction, isMe, onClick, align }: {
   m: RoomMember; active: boolean; secondsLeft: number; total: number; rank: number; reaction?: string; isMe: boolean; onClick?: () => void; align: 'left' | 'right';
 }) {
+  const t = useT();
   const color = m.color ? COLOR_HEX[m.color].base : '#94a3b8';
   const frame = itemOf(m.equipped?.frame ?? 'frame-none', 'frame')?.style.ring;
   const body = (
@@ -93,7 +96,7 @@ function SeatBadge({ m, active, secondsLeft, total, rank, reaction, isMe, onClic
           )}
         </AnimatePresence>
       </span>
-      <span className={`max-w-[92px] truncate text-[11px] font-semibold text-white/90 ${align === 'right' ? 'text-right' : 'text-left'}`}>{isMe ? 'You' : m.name}</span>
+      <span className={`max-w-[92px] truncate text-[11px] font-semibold text-white/90 ${align === 'right' ? 'text-right' : 'text-left'}`}>{isMe ? t('game.you') : m.name}</span>
     </>
   );
   const cls = `flex flex-col gap-1 ${align === 'right' ? 'items-end' : 'items-start'}`;
@@ -116,6 +119,7 @@ export function GameScreen(p: GameScreenProps) {
   const settings = useSettings();
   const { muted } = settings;
   const desktop = useDesktop();
+  const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const [sheet, setSheet] = useState<null | 'emoji' | 'chat'>(null);
   const [seen, setSeen] = useState(p.chat.length);
@@ -193,9 +197,9 @@ export function GameScreen(p: GameScreenProps) {
   const myColor = me?.color ? COLOR_HEX[me.color].base : '#ef4444';
   const bottomLeft = byCorner(3);
   const iAmBottomLeft = !!me && bottomLeft?.userId === me.userId;
-  const hint = !turnSeat ? 'Game over'
-    : !me ? `${turnSeat.name}'s turn`
-      : canRoll ? 'Tap the dice!' : mustPick ? 'Pick a glowing token' : myTurn ? '…' : `${turnSeat.name} is playing`;
+  const hint = !turnSeat ? t('game.over')
+    : !me ? t('game.turnOf', { name: turnSeat.name })
+      : canRoll ? t('game.tapDice') : mustPick ? t('game.pickToken') : myTurn ? '…' : t('game.isPlaying', { name: turnSeat.name });
 
   const send = (value: string, emoji: boolean) => {
     if (!value.trim()) return;
@@ -212,17 +216,18 @@ export function GameScreen(p: GameScreenProps) {
   const desktopTable = (
     <div className="relative mx-auto flex h-full w-full max-w-[1700px] flex-col px-6 pb-5 pt-3">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-0 opacity-40" style={{ backgroundImage: 'radial-gradient(circle at 20% 30%, rgba(236,72,153,.18), transparent 40%), radial-gradient(circle at 85% 70%, rgba(99,102,241,.2), transparent 40%)' }} />
-      {!p.connected && <div role="status" className="fixed inset-x-3 top-2 z-40 mx-auto max-w-md rounded-xl bg-amber-400 px-3 py-2 text-center text-sm font-semibold text-slate-900">Reconnecting… your seat is held and a bot plays your turns meanwhile.</div>}
+      {!p.connected && <div role="status" className="fixed inset-x-3 top-2 z-40 mx-auto max-w-md rounded-xl bg-amber-400 px-3 py-2 text-center text-sm font-semibold text-slate-900">{t('game.reconnecting')}</div>}
 
       <header className="relative z-10 flex h-12 shrink-0 items-center gap-3 text-white">
         <Logo height={30} />
         <span className="ml-3 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide">ROOM <span className="font-black tracking-widest">{room.code}</span> · {room.mode.toUpperCase()}{room.spectators > 0 ? ` · 👀 ${room.spectators}` : ''}</span>
-        <button type="button" className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold hover:bg-white/20" onClick={() => navigator.clipboard?.writeText(room.code)}>📋 Copy code</button>
+        <button type="button" className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold hover:bg-white/20" onClick={() => navigator.clipboard?.writeText(room.code)}>📋 {t('game.copyCode')}</button>
         <div className="ml-auto flex items-center gap-2">
+          <LanguageSwitch className={iconBtn + ' !w-auto px-3 text-sm font-black'} />
           <button type="button" aria-label={settings.sfx ? 'Sound on' : 'Sound off'} title={settings.sfx ? 'Sound on' : 'Sound off'} className={iconBtn} onClick={() => settings.set({ sfx: !settings.sfx })}>{settings.sfx ? '🔊' : '🔇'}</button>
           <button type="button" aria-label={settings.memeSounds ? 'Meme sounds on' : 'Meme sounds off'} title={settings.memeSounds ? 'Meme sounds on' : 'Meme sounds off'} className={`${iconBtn} ${settings.memeSounds ? '' : 'opacity-50'}`} onClick={() => settings.set({ memeSounds: !settings.memeSounds })}>🤣</button>
           <button type="button" aria-label={settings.music ? 'Music on' : 'Music off'} title={settings.music ? 'Music on' : 'Music off'} className={`${iconBtn} ${settings.music ? '' : 'opacity-50'}`} onClick={() => settings.set({ music: !settings.music })}>🎵</button>
-          <button type="button" className="ml-2 rounded-xl bg-red-500/25 px-4 py-2 text-sm font-bold text-red-100 transition hover:bg-red-500/40" onClick={p.onLeave}>{me ? 'Forfeit & leave' : 'Stop watching'}</button>
+          <button type="button" className="ml-2 rounded-xl bg-red-500/25 px-4 py-2 text-sm font-bold text-red-100 transition hover:bg-red-500/40" onClick={p.onLeave}>{me ? t('game.forfeit') : t('game.stopWatching')}</button>
         </div>
       </header>
 
@@ -248,13 +253,13 @@ export function GameScreen(p: GameScreenProps) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
-                    <span className="truncate font-bold">{isMe ? 'You' : m.name}</span>
+                    <span className="truncate font-bold">{isMe ? t('game.you') : m.name}</span>
                     {!m.connected && <span className="rounded bg-amber-500 px-1 text-[10px] font-bold text-slate-900">off</span>}
                   </span>
                   <span className="mt-1 flex items-center gap-1" aria-label={`${done} of 4 tokens home`}>
                     {[0, 1, 2, 3].map((i) => <span key={i} className="h-2 w-5 rounded-full" style={{ background: i < done ? c : 'rgba(255,255,255,.18)' }} />)}
                   </span>
-                  <span className="mt-1 block text-[11px] font-semibold text-white/60">{active ? (isMe ? 'Your turn' : 'Playing…') : rank > 0 ? `Finished #${rank}` : 'Waiting'}</span>
+                  <span className="mt-1 block text-[11px] font-semibold text-white/60">{active ? (isMe ? t('game.yourTurn') : t('game.playing')) : rank > 0 ? `#${rank}` : t('game.waiting')}</span>
                 </span>
                 {!isMe && p.lastRolls[m.color!] && (
                   <OpponentDice value={p.lastRolls[m.color!]!.value} rolling={p.rolling && p.dice?.color === m.color} active={active} color={c} skin={p.diceSkin} size={44} />
@@ -296,14 +301,14 @@ export function GameScreen(p: GameScreenProps) {
               </div>
             )}
             <p aria-live="polite" className="text-center text-lg font-extrabold">{hint}</p>
-            <p className="text-center text-xs text-white/60">Keyboard: <kbd className="rounded bg-white/15 px-1.5 font-mono">R</kbd> rolls, <kbd className="rounded bg-white/15 px-1.5 font-mono">1</kbd> to <kbd className="rounded bg-white/15 px-1.5 font-mono">4</kbd> moves that token.</p>
+            <p className="text-center text-xs text-white/60">{t('game.keyboard')}</p>
             {p.error && <p role="alert" className="w-full rounded-xl bg-red-500/30 px-3 py-2 text-center text-sm text-red-100">{p.error}</p>}
           </div>
 
           <div className="flex min-h-0 flex-1 flex-col rounded-3xl bg-white/[.07] p-4 text-white ring-1 ring-white/10">
-            <p className="mb-2 text-xs font-extrabold uppercase tracking-widest text-white/60">Chat</p>
+            <p className="mb-2 text-xs font-extrabold uppercase tracking-widest text-white/60">{t('game.chat')}</p>
             <div ref={listRef} className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 text-sm" aria-live="polite">
-              {visibleChat.length === 0 && <p className="pt-6 text-center text-white/40">No messages yet. Say hi!</p>}
+              {visibleChat.length === 0 && <p className="pt-6 text-center text-white/40">{t('game.noMessages')}</p>}
               {visibleChat.map((m) => <p key={m.id} className={m.emoji ? 'text-2xl' : ''}><b className="text-white/80">{m.name}:</b> {m.text}</p>)}
               {p.typing && <p className="text-xs italic text-white/50">{p.typing} is typing…</p>}
             </div>
@@ -311,9 +316,9 @@ export function GameScreen(p: GameScreenProps) {
               {p.emojis.slice(0, 12).map((e) => <button key={e} type="button" aria-label={`Send ${e}`} onClick={() => send(e, true)} className="rounded-lg px-1.5 py-0.5 text-2xl transition hover:scale-125 active:scale-90">{e}</button>)}
             </div>
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(text, false); }}>
-              <input className="input !bg-white/10 !py-2 text-white placeholder:text-white/40" maxLength={200} placeholder="Say something…" value={text}
+              <input className="input !bg-white/10 !py-2 text-white placeholder:text-white/40" maxLength={200} placeholder={t('game.sayHi')} value={text}
                 onChange={(e) => { setText(e.target.value); p.onTyping(); }} />
-              <button className="btn !px-4 !py-2">Send</button>
+              <button className="btn !px-4 !py-2">{t('game.send')}</button>
             </form>
           </div>
         </aside>
@@ -341,7 +346,7 @@ export function GameScreen(p: GameScreenProps) {
       {live}
       {desktop ? desktopTable : (
       <div className="mx-auto grid min-h-full w-full max-w-[540px] grid-cols-2 content-center gap-x-2 gap-y-3 px-3 pb-4 pt-3 land:h-full land:max-w-none land:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] land:grid-rows-[auto_1fr_auto] land:gap-x-5 land:px-4 land:py-2">
-        {!p.connected && <div role="status" className="fixed inset-x-3 top-2 z-40 mx-auto max-w-md rounded-xl bg-amber-400 px-3 py-2 text-center text-sm font-semibold text-slate-900">Reconnecting… your seat is held and a bot plays your turns meanwhile.</div>}
+        {!p.connected && <div role="status" className="fixed inset-x-3 top-2 z-40 mx-auto max-w-md rounded-xl bg-amber-400 px-3 py-2 text-center text-sm font-semibold text-slate-900">{t('game.reconnecting')}</div>}
 
         {/* top row: menu + top-left seat, top-right seat */}
         <div className="relative col-start-1 row-start-1 flex items-start gap-3">
@@ -358,7 +363,7 @@ export function GameScreen(p: GameScreenProps) {
                   <button role="menuitem" className="w-full rounded-xl px-3 py-2 text-left hover:bg-white/10" onClick={() => settings.set({ memeSounds: !settings.memeSounds })}>{settings.memeSounds ? '🤣 Meme sounds on' : '😐 Meme sounds off'}</button>
                   <button role="menuitem" className="w-full rounded-xl px-3 py-2 text-left hover:bg-white/10" onClick={() => settings.set({ music: !settings.music })}>{settings.music ? '🎵 Music on' : '🎶 Music off'}</button>
                   <button role="menuitem" className="w-full rounded-xl px-3 py-2 text-left text-red-300 hover:bg-white/10" onClick={() => { setMenuOpen(false); p.onLeave(); }}>
-                    {me ? '🚪 Forfeit & leave' : '🚪 Stop watching'}
+                    🚪 {me ? t('game.forfeit') : t('game.stopWatching')}
                   </button>
                 </motion.div>
               )}
@@ -396,7 +401,7 @@ export function GameScreen(p: GameScreenProps) {
 
         <div className="col-span-2 row-start-4 flex items-center justify-between gap-3 land:col-span-1 land:col-start-3 land:row-span-1 land:row-start-2 land:flex-col land:items-end land:justify-center land:gap-4">
           <div className="flex gap-2">
-            <button type="button" onClick={() => { play('click'); setSheet('emoji'); }} className="rounded-full bg-white/15 px-4 py-2 text-xs font-extrabold tracking-wide text-white shadow">EMOJI</button>
+            <button type="button" onClick={() => { play('click'); setSheet('emoji'); }} className="rounded-full bg-white/15 px-4 py-2 text-xs font-extrabold tracking-wide text-white shadow">{t('game.emoji').toUpperCase()}</button>
             <button type="button" onClick={() => { play('click'); setSheet('chat'); }} className="relative rounded-full bg-white/15 px-4 py-2 text-xs font-extrabold tracking-wide text-white shadow">
               CHAT{unread > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px]">{unread}</span>}
             </button>
@@ -429,16 +434,16 @@ export function GameScreen(p: GameScreenProps) {
               ) : (
                 <>
                   <div ref={listRef} className="mb-3 h-52 space-y-1 land:h-28 overflow-y-auto pr-1 text-sm" aria-live="polite">
-                    {visibleChat.length === 0 && <p className="pt-16 text-center text-white/50">No messages yet</p>}
+                    {visibleChat.length === 0 && <p className="pt-16 text-center text-white/50">{t('game.noMessages')}</p>}
                     {visibleChat.map((m) => (
                       <p key={m.id} className={m.emoji ? 'text-2xl' : ''}><b className="text-white/80">{m.name}:</b> {m.text}</p>
                     ))}
                     {p.typing && <p className="text-xs italic text-white/50">{p.typing} is typing…</p>}
                   </div>
                   <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(text, false); }}>
-                    <input className="input !bg-white/10 !py-2 text-white placeholder:text-white/40" maxLength={200} placeholder="Say something…" value={text}
+                    <input className="input !bg-white/10 !py-2 text-white placeholder:text-white/40" maxLength={200} placeholder={t('game.sayHi')} value={text}
                       onChange={(e) => { setText(e.target.value); p.onTyping(); }} />
-                    <button className="btn !px-4 !py-2">Send</button>
+                    <button className="btn !px-4 !py-2">{t('game.send')}</button>
                   </form>
                 </>
               )}

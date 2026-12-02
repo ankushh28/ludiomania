@@ -11,11 +11,13 @@ import { play } from '@/lib/sound';
 import { Avatar } from '@/components/Avatar';
 import { COLOR_HEX } from '@/components/Board';
 import { PageBanner } from '@/components/PageBanner';
+import { useT } from '@/lib/i18n';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
 
 /** Public games being played right now: pick one and watch from the sidelines. */
 export default function WatchPage() {
+  const t = useT();
   const router = useRouter();
   const token = useAuth((s) => s.token);
   const hydrated = useAuth((s) => s.hydrated);
@@ -51,7 +53,7 @@ export default function WatchPage() {
   return (
     <>
       <TopBar />
-      <PageBanner icon="👀" title="Watch live games" tone="blue" subtitle="Public matches in progress. Watching is free. Players only see how many people are watching." />
+      <PageBanner icon="👀" title={t('page.watch.title')} tone="blue" subtitle={t('page.watch.sub')} />
       {error && <p role="alert" className="mb-3 rounded-2xl bg-red-500/20 p-3 text-sm text-red-600 dark:text-red-300">{error}</p>}
       {(live.isLoading || !connected) && <p className="glass p-6">Looking for games…</p>}
       {live.data?.length === 0 && (

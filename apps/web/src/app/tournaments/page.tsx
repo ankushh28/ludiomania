@@ -9,6 +9,7 @@ import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
 import { PageBanner } from '@/components/PageBanner';
+import { useT } from '@/lib/i18n';
 import { play } from '@/lib/sound';
 
 interface TournamentRow {
@@ -56,6 +57,7 @@ function Card({ t, onJoin, onLeave, busy }: { t: TournamentRow; onJoin: () => vo
 }
 
 export default function TournamentsPage() {
+  const t = useT();
   const router = useRouter();
   const qc = useQueryClient();
   const token = useAuth((s) => s.token);
@@ -81,7 +83,7 @@ export default function TournamentsPage() {
   return (
     <>
       <TopBar />
-      <PageBanner icon="🏆" title="Tournaments" tone="gold" subtitle="Single elimination, 1v1 matches. Entry fees form the prize pool: 60% winner, 25% runner-up, 7.5% each semifinal loser." />
+      <PageBanner icon="🏆" title={t('page.tournaments.title')} tone="gold" subtitle={t('page.tournaments.sub')} />
       {error && <p role="alert" className="mb-3 rounded-2xl bg-red-500/20 p-3 text-sm text-red-600 dark:text-red-300">{error}</p>}
       {isLoading && <p>Loading…</p>}
       {data?.active.length === 0 && <p className="glass p-6">No tournaments right now – check back soon.</p>}

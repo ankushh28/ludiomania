@@ -9,6 +9,7 @@ import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
 import { PageBanner } from '@/components/PageBanner';
+import { useT } from '@/lib/i18n';
 import { tokenPaint } from '@/components/Board';
 import { play } from '@/lib/sound';
 
@@ -44,6 +45,7 @@ function Preview({ item }: { item: CatalogItem }) {
 }
 
 export default function StorePage() {
+  const t = useT();
   const router = useRouter();
   const qc = useQueryClient();
   const { token, user, setUser } = useAuth();
@@ -73,7 +75,7 @@ export default function StorePage() {
   return (
     <>
       <TopBar />
-      <PageBanner icon="🛍️" title="Store" tone="blue" subtitle="Boards, dice, tokens, frames and emoji packs.">
+      <PageBanner icon="🛍️" title={t('page.store.title')} tone="blue" subtitle={t('page.store.sub')}>
         <span className="chip bg-gradient-to-b from-amber-300 to-amber-500">🪙 {user.coins}</span><span className="chip bg-gradient-to-b from-cyan-200 to-sky-400">💎 {user.diamonds}</span>
       </PageBanner>
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist">

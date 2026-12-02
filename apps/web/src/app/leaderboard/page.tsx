@@ -6,8 +6,10 @@ import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
 import { PageBanner } from '@/components/PageBanner';
+import { useT } from '@/lib/i18n';
 
 export default function Leaderboard() {
+  const t = useT();
   const token = useAuth((s) => s.token);
   const me = useAuth((s) => s.user);
   const hydrated = useAuth((s) => s.hydrated);
@@ -16,7 +18,7 @@ export default function Leaderboard() {
   return (
     <>
       <TopBar />
-      <PageBanner icon="📊" title="Leaderboard" tone="gold" subtitle="The players with the most wins." />
+      <PageBanner icon="📊" title={t('page.leaderboard.title')} tone="gold" subtitle={t('page.leaderboard.sub')} />
       {!hydrated && <Splash />}
       {hydrated && !token && <p>Please sign in from the lobby first.</p>}
       {isLoading && <p>Loading…</p>}

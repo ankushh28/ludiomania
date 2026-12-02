@@ -10,4 +10,6 @@
 - [Ludo Master mode](https://ludomania.in/ludo-master-mode): the capture-first variation
 
 ## Other
+- [Hindi: ऑनलाइन लूडो](https://ludomania.in/hi)
+- [Hindi: लूडो के नियम](https://ludomania.in/hi/how-to-play-ludo)
 - [About](https://ludomania.in/about)

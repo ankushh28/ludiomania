@@ -7,7 +7,7 @@ import { SITE } from '@/lib/site';
 export const metadata: Metadata = {
   title: { absolute: `${SITE.name}: Play Ludo Online Free with Friends or Computer` },
   description: SITE.description,
-  alternates: { canonical: '/' },
+  alternates: { canonical: '/', languages: { en: '/', hi: '/hi', 'x-default': '/' } },
 };
 
 // Hero and sections are rendered on the server so search engines and link previews see real content; Home decides what a

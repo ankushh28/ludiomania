@@ -12,6 +12,7 @@ import { Splash } from '@/components/Splash';
 import { useSettings } from '@/store/settings';
 import { TopBar } from '@/components/TopBar';
 import { PageBanner } from '@/components/PageBanner';
+import { LOCALES, useT } from '@/lib/i18n';
 import { play } from '@/lib/sound';
 import { SecurityPanel } from '@/components/SecurityPanel';
 import { AccountDataPanel } from '@/components/AccountDataPanel';
@@ -20,6 +21,7 @@ import { AvatarEditor } from '@/components/AvatarEditor';
 interface MatchRow { _id: string; mode: string; endedAt: string; players: { userId: string; name: string; rank: number }[] }
 
 export default function Profile() {
+  const t = useT();
   const router = useRouter();
   const qc = useQueryClient();
   const { user, token, setUser, logout } = useAuth();
@@ -51,7 +53,7 @@ export default function Profile() {
   return (
     <>
       <TopBar />
-      <PageBanner icon="👤" title="Profile" tone="violet" subtitle="Your stats, name, avatar and account security." />
+      <PageBanner icon="👤" title={t('page.profile.title')} tone="violet" subtitle={t('page.profile.sub')} />
       <div className="grid gap-4 md:grid-cols-2">
         <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="glass space-y-4 p-6">
           <h2 className="text-2xl font-extrabold">{user.name}</h2>
@@ -77,7 +79,12 @@ export default function Profile() {
             <h2 className="text-lg font-bold">Settings</h2>
             <label className="flex items-center justify-between">Sound effects <input type="checkbox" checked={settings.sfx} onChange={(e) => settings.set({ sfx: e.target.checked })} /></label>
             <label className="flex items-center justify-between">Music <input type="checkbox" checked={settings.music} onChange={(e) => settings.set({ music: e.target.checked })} /></label>
-            <label className="flex items-center justify-between gap-4">Animations
+            <label className="flex items-center justify-between gap-4">{t('settings.language')}
+              <select className="input !w-auto !py-1" value={settings.language} onChange={(e) => settings.set({ language: e.target.value as typeof settings.language })}>
+                {LOCALES.map((l) => <option key={l.id} value={l.id} lang={l.id}>{l.native}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center justify-between gap-4">{t('settings.animations')}
               <select className="input !w-auto !py-1" value={settings.motion} onChange={(e) => settings.set({ motion: e.target.value as typeof settings.motion })}>
                 <option value="system">Follow my device</option><option value="reduce">Reduce</option><option value="full">Full</option>
               </select>
