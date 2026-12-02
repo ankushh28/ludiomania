@@ -27,7 +27,8 @@ export function buildCsp({ nonce, apiUrl, dev = false }: CspOptions): string {
     'default-src': ["'self'"],
     'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])],
     'style-src': ["'self'", "'unsafe-inline'", 'https://accounts.google.com'],
-    'img-src': ["'self'", 'data:', 'blob:', 'https://*.googleusercontent.com'],
+    // The API serves players' uploaded profile pictures.
+    'img-src': ["'self'", 'data:', 'blob:', 'https://*.googleusercontent.com', ...(api ? [api] : [])],
     'font-src': ["'self'", 'data:'],
     'connect-src': connect as string[],
     'frame-src': ['https://accounts.google.com', 'https://appleid.apple.com'],

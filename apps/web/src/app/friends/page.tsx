@@ -8,15 +8,16 @@ import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
 import { PageBanner } from '@/components/PageBanner';
+import { Avatar } from '@/components/Avatar';
 import { play } from '@/lib/sound';
 
 interface Friend { id: string; name: string; avatar: string; level: number; online: boolean }
 interface SearchRow extends Friend { relation: 'none' | 'friend' | 'sent' | 'received' }
 interface RequestRow { requestId: string; from: Friend }
 
-const Avatar = ({ f }: { f: Friend }) => (
-  <span className="relative grid h-11 w-11 place-items-center rounded-full bg-indigo-500 text-lg font-black text-white">
-    {f.name[0]?.toUpperCase()}
+const FriendAvatar = ({ f }: { f: Friend }) => (
+  <span className="relative block h-11 w-11 text-lg">
+    <Avatar userId={f.id} avatar={f.avatar} name={f.name} />
     <span className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${f.online ? 'bg-green-500' : 'bg-slate-400'}`} aria-label={f.online ? 'online' : 'offline'} />
   </span>
 );
@@ -64,7 +65,7 @@ export default function FriendsPage() {
           {results.data?.length === 0 && <p className="text-sm opacity-70">No players found.</p>}
           {results.data?.map((u) => (
             <div key={u.id} className="flex items-center gap-3">
-              <Avatar f={u} />
+              <FriendAvatar f={u} />
               <span className="flex-1 truncate font-semibold">{u.name} <span className="text-xs opacity-60">Lv {u.level}</span></span>
               {u.relation === 'none' && <button className={btn} onClick={() => act(() => api('/api/friends/requests', { body: { userId: u.id } }))}>Add</button>}
               {u.relation === 'received' && <button className={btn} onClick={() => act(() => api('/api/friends/requests', { body: { userId: u.id } }))}>Accept</button>}
@@ -80,7 +81,7 @@ export default function FriendsPage() {
           <AnimatePresence>
             {requests.data?.map((r) => (
               <motion.div key={r.requestId} layout initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} className="flex items-center gap-3">
-                <Avatar f={r.from} />
+                <FriendAvatar f={r.from} />
                 <span className="flex-1 truncate font-semibold">{r.from.name}</span>
                 <button className={btn} onClick={() => act(() => api(`/api/friends/requests/${r.requestId}/accept`, { method: 'POST', body: {} }))}>Accept</button>
                 <button className={btn} onClick={() => act(() => api(`/api/friends/requests/${r.requestId}`, { method: 'DELETE' }))}>Decline</button>
@@ -96,7 +97,7 @@ export default function FriendsPage() {
             <AnimatePresence>
               {friends.data?.map((f) => (
                 <motion.div key={f.id} layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} className="flex items-center gap-3 rounded-2xl bg-black/10 p-3">
-                  <Avatar f={f} />
+                  <FriendAvatar f={f} />
                   <span className="flex-1 truncate font-semibold">{f.name}<br /><span className="text-xs font-normal opacity-60">Lv {f.level} · {f.online ? 'online' : 'offline'}</span></span>
                   <button className={btn} onClick={() => { if (confirm(`Remove ${f.name}?`)) act(() => api(`/api/friends/${f.id}`, { method: 'DELETE' })); }}>Remove</button>
                   <button className={btn} onClick={() => { if (confirm(`Block ${f.name}?`)) act(() => api('/api/friends/block', { body: { userId: f.id } })); }}>Block</button>

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { HttpError } from '../lib/errors';
 import { notify, presence } from '../lib/presence';
 import { AdminLog, logAdmin } from '../models/AdminLog';
+import { AvatarImage } from '../models/AvatarImage';
 import { Match } from '../models/Match';
 import { Report } from '../models/Report';
 import { Transaction } from '../models/Transaction';
@@ -69,6 +70,17 @@ export function registerAdminExtras(router: Router) {
     if (!target) throw new HttpError(404, 'User not found, or is staff (change their role first)');
     notify.kick(id);
     await logAdmin(req.user._id, 'ban', id, reason);
+    res.json({ ok: true });
+  }));
+
+  /** Removes an inappropriate profile picture; the player falls back to a ready-made avatar. */
+  router.post('/users/:id/remove-avatar', need('reports.review'), wrap(async (req, res) => {
+    const id = objectId.parse(req.params.id);
+    const { reason } = z.object({ reason: z.string().trim().min(3).max(300).transform((v) => xss(v)) }).parse(req.body);
+    await AvatarImage.deleteOne({ user: id });
+    const r = await User.updateOne({ _id: id, avatar: /^photo:/ }, { $set: { avatar: 'avatar-1' } });
+    if (r.matchedCount === 0) throw new HttpError(404, 'This player has no uploaded picture');
+    await logAdmin(req.user._id, 'remove-avatar', id, reason);
     res.json({ ok: true });
   }));
 

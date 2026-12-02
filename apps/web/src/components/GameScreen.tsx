@@ -5,6 +5,7 @@ import {
   BoardThemeStyle, ChatMessage, Color, Corner, currentSeat, FINISH, GameState, itemOf, RoomMember, RoomView, screenCorner, viewTurns,
 } from '@ludo/shared';
 import { Board, COLOR_HEX, TokenLook } from '@/components/Board';
+import { Avatar } from '@/components/Avatar';
 import { Dice } from '@/components/Dice';
 import { useSettings } from '@/store/settings';
 import { play } from '@/lib/sound';
@@ -77,8 +78,8 @@ function SeatBadge({ m, active, secondsLeft, total, rank, reaction, isMe, onClic
         {active && secondsLeft > 0 && <TimerRing seconds={secondsLeft} total={total} />}
         <span className="grid h-full w-full place-items-center rounded-full p-[3px]" style={{ background: frame ?? 'transparent' }}>
           <motion.span animate={{ scale: active ? [1, 1.06, 1] : 1 }} transition={{ repeat: active ? Infinity : 0, duration: 1.4 }}
-            className="grid h-full w-full place-items-center rounded-full border-2 border-white/90 text-xl font-black text-white shadow-lg" style={{ background: color }}>
-            {m.isBot ? '🤖' : m.name[0]?.toUpperCase()}
+            className="block h-full w-full rounded-full border-2 border-white/90 text-xl shadow-lg">
+            <Avatar userId={m.userId} avatar={m.avatar} name={m.name} isBot={m.isBot} fallback="initial" background={color} />
           </motion.span>
         </span>
         {rank > 0 && <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full bg-amber-400 text-xs font-black text-slate-900 shadow">{rank}</span>}
@@ -216,7 +217,7 @@ export function GameScreen(p: GameScreenProps) {
                 <span className="relative block h-14 w-14 shrink-0">
                   {active && p.secondsLeft > 0 && <TimerRing seconds={p.secondsLeft} total={room.turnSeconds} />}
                   <span className="grid h-full w-full place-items-center rounded-full p-[3px]" style={{ background: frame ?? 'transparent' }}>
-                    <span className="grid h-full w-full place-items-center rounded-full border-2 border-white/90 text-xl font-black shadow-lg" style={{ background: c }}>{m.isBot ? '🤖' : m.name[0]?.toUpperCase()}</span>
+                    <span className="block h-full w-full rounded-full border-2 border-white/90 text-xl shadow-lg"><Avatar userId={m.userId} avatar={m.avatar} name={m.name} isBot={m.isBot} fallback="initial" background={c} /></span>
                   </span>
                   {rank > 0 && <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full bg-amber-400 text-xs font-black text-slate-900 shadow">{rank}</span>}
                 </span>

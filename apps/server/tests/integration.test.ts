@@ -27,7 +27,7 @@ import { TournamentService, tournamentRef } from '../src/tournaments';
  * The database is wiped at the start.
  */
 const uri = process.env.TEST_MONGODB_URI;
-const app = createApp('http://localhost:3000', { registerLimit: 100_000, loginLimit: 100_000, authLimit: 100_000 });
+const app = createApp('http://localhost:3000', { registerLimit: 100_000, loginLimit: 100_000, authLimit: 100_000, accountLimit: 100_000 });
 const PASSWORD = 'test-password-123';
 let n = 0;
 
@@ -541,6 +541,55 @@ describe.skipIf(!uri)('REST API on a real database', () => {
       await request(app).delete('/api/users/me').set(auth).send({ confirm: 'DELETE' }).expect(409);
       await Tournament.deleteMany({ name: 'Open cup' });
       await request(app).delete('/api/users/me').set(auth).send({ confirm: 'DELETE' }).expect(204);
+    });
+
+    describe('profile pictures', () => {
+      // A header-only PNG of the given size: all the server looks at.
+      const png = (w: number, h: number) => {
+        const b = Buffer.alloc(33);
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b);
+        b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'ascii'); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20);
+        return b;
+      };
+      const put = (auth: Record<string, string>, body: Buffer, type = 'image/png') => request(app).put('/api/users/me/avatar').set(auth).set('Content-Type', type).send(body);
+
+      it('stores a picture, shows it to anyone, and falls back when removed', async () => {
+        const u = await signup('Snap');
+        const res = await put(u.auth, png(256, 256)).expect(200);
+        expect(res.body.avatar).toMatch(/^photo:\d+$/);
+        expect((await request(app).get('/api/users/me').set(u.auth)).body.avatar).toBe(res.body.avatar);
+        const img = await request(app).get(`/api/avatars/${u.id}?v=1`).expect(200); // public: other players load it without signing in
+        expect(img.headers['content-type']).toBe('image/png');
+        expect(img.headers['cache-control']).toContain('immutable');
+        expect(img.headers['x-content-type-options']).toBe('nosniff');
+        await request(app).delete('/api/users/me/avatar').set(u.auth).expect(204);
+        await request(app).get(`/api/avatars/${u.id}`).expect(404);
+        expect((await request(app).get('/api/users/me').set(u.auth)).body.avatar).toBe('avatar-1');
+      });
+
+      it('refuses wrong, fake, tiny and huge pictures', async () => {
+        const u = await signup('Picky');
+        await put(u.auth, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'image/png').expect(400); // claims PNG, is not
+        await put(u.auth, png(16, 16)).expect(400); // too small
+        await put(u.auth, png(4000, 4000)).expect(400); // too many pixels for other players' browsers
+        await put(u.auth, png(256, 256), 'image/svg+xml').expect(400); // not an accepted type
+        await put(u.auth, Buffer.concat([png(256, 256), Buffer.alloc(200_000)])).expect(413); // too many bytes
+        await request(app).put('/api/users/me/avatar').set('Content-Type', 'image/png').send(png(256, 256)).expect(401);
+      });
+
+      it('picking a ready-made avatar replaces the photo, and a moderator can remove an offensive one', async () => {
+        const u = await signup('Swap');
+        await put(u.auth, png(200, 200)).expect(200);
+        await request(app).patch('/api/users/me').set(u.auth).send({ avatar: 'avatar-3' }).expect(200);
+        await request(app).get(`/api/avatars/${u.id}`).expect(404);
+
+        const mod = await signup('Mod', { admin: true });
+        await put(u.auth, png(200, 200)).expect(200);
+        await request(app).post(`/api/admin/users/${u.id}/remove-avatar`).set(mod.auth).send({ reason: 'offensive picture' }).expect(200);
+        await request(app).get(`/api/avatars/${u.id}`).expect(404);
+        expect((await request(app).get('/api/users/me').set(u.auth)).body.avatar).toBe('avatar-1');
+        await request(app).post(`/api/admin/users/${u.id}/remove-avatar`).set(mod.auth).send({ reason: 'again' }).expect(404);
+      });
     });
 
     it('refuses to delete staff accounts through the player route', async () => {

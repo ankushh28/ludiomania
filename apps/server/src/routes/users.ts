@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { HttpError } from '../lib/errors';
 import { verifyToken } from '../lib/auth';
 import { User, UserDoc } from '../models/User';
+import { AvatarImage } from '../models/AvatarImage';
 import { Match } from '../models/Match';
 import { Transaction } from '../models/Transaction';
 import { toPublic } from './auth';
@@ -56,6 +57,8 @@ usersRouter.patch('/me', wrap(async (req, res) => {
   }).parse(req.body);
   Object.assign(req.user, body);
   await req.user.save();
+  // Choosing a ready-made avatar replaces an uploaded photo.
+  if (body.avatar) await AvatarImage.deleteOne({ user: req.user._id });
   res.json(toPublic(req.user.toObject() as unknown as UserDoc));
 }));
 

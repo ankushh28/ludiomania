@@ -14,6 +14,7 @@ import { PageBanner } from '@/components/PageBanner';
 import { play } from '@/lib/sound';
 import { SecurityPanel } from '@/components/SecurityPanel';
 import { AccountDataPanel } from '@/components/AccountDataPanel';
+import { AvatarEditor } from '@/components/AvatarEditor';
 
 interface MatchRow { _id: string; mode: string; endedAt: string; players: { userId: string; name: string; rank: number }[] }
 
@@ -65,14 +66,7 @@ export default function Profile() {
             <input className="input" value={name} minLength={2} maxLength={24} onChange={(e) => setName(e.target.value)} />
             <button className="btn" disabled={save.isPending || name === user.name || name.trim().length < 2} onClick={() => save.mutate({ name })}>Save</button>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {Array.from({ length: 8 }, (_, i) => `avatar-${i + 1}`).map((a, i) => (
-              <button key={a} aria-label={`Avatar ${i + 1}`} onClick={() => save.mutate({ avatar: a })}
-                className={`grid h-12 w-12 place-items-center rounded-full text-2xl transition hover:scale-110 ${user.avatar === a ? 'ring-4 ring-indigo-400' : ''}`} style={{ background: `hsl(${i * 45} 70% 55%)` }}>
-                {['🦊', '🐼', '🐯', '🦁', '🐸', '🐙', '🦄', '🐲'][i]}
-              </button>
-            ))}
-          </div>
+          <AvatarEditor user={user} />
           <button className="btn w-full" onClick={() => daily.mutate()} disabled={daily.isPending}>🎁 Claim daily reward</button>
           {msg && <p role="status" className="text-sm">{msg}</p>}
         </motion.section>

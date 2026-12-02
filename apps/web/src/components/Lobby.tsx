@@ -9,6 +9,7 @@ import { api, LeaderRow } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { getSocket, request } from '@/lib/socket';
 import { play } from '@/lib/sound';
+import { Avatar } from '@/components/Avatar';
 import { Dice } from '@/components/Dice';
 import { TopBar } from '@/components/TopBar';
 
@@ -125,7 +126,7 @@ export function Lobby() {
                   initial={{ strokeDashoffset: ring }} animate={{ strokeDashoffset: ring * (1 - xpInLevel / XP_PER_LEVEL) }} transition={{ duration: 1, ease: 'easeOut' }} />
                 <defs><linearGradient id="xp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#6366f1" /><stop offset="1" stopColor="#ec4899" /></linearGradient></defs>
               </svg>
-              <span className="absolute inset-[10px] grid place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-3xl font-black text-white shadow-inner">{user.name[0]?.toUpperCase()}</span>
+              <span className="absolute inset-[10px] block rounded-full text-3xl shadow-inner"><Avatar userId={user.id} avatar={user.avatar} name={user.name} fallback="initial" background="linear-gradient(135deg,#6366f1,#ec4899)" /></span>
               <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-black text-slate-900 shadow">Lv {user.level}</span>
             </div>
             <div className="min-w-0">
@@ -215,7 +216,7 @@ export function Lobby() {
             {board.data?.map((r, i) => (
               <li key={r.id} className={`flex items-center gap-3 rounded-2xl bg-black/10 p-2 dark:bg-white/10 ${r.id === user.id ? 'ring-2 ring-indigo-400' : ''}`}>
                 <span className="w-7 text-center text-lg font-black">{i < 3 ? ['🥇', '🥈', '🥉'][i] : r.rank}</span>
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-black text-white" style={{ background: COLORS[i % 4] }}>{r.name[0]?.toUpperCase()}</span>
+                <span className="block h-9 w-9 shrink-0 text-sm"><Avatar userId={r.id} avatar={r.avatar} name={r.name} fallback="initial" background={COLORS[i % 4]} /></span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{r.name}</span><span className="text-[11px] opacity-60">Lv {r.level}</span></span>
                 <span className="text-sm font-black">{r.stats.won}<span className="ml-0.5 text-[10px] font-semibold opacity-60">wins</span></span>
               </li>

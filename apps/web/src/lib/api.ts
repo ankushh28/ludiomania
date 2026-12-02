@@ -28,6 +28,14 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   return data as T;
 }
 
+/** Uploads a picture (the raw bytes, not JSON) and returns the server's JSON answer. */
+export async function uploadImage(path: string, image: Blob): Promise<{ avatar: string }> {
+  const res = await fetch(`${API_URL}${path}`, { method: 'PUT', credentials: 'include', headers: { 'Content-Type': image.type, ...authHeader(useAuth.getState().token) }, body: image });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data.error ?? 'Upload failed', data.code);
+  return data as { avatar: string };
+}
+
 /** Downloads a file from the API (for example the personal data export) through the browser's save dialog. */
 export async function downloadFile(path: string, filename: string): Promise<void> {
   const res = await fetch(`${API_URL}${path}`, { credentials: 'include', headers: authHeader(useAuth.getState().token) });

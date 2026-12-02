@@ -1,3 +1,4 @@
+import { AvatarImage } from '../models/AvatarImage';
 import { Friendship } from '../models/Friendship';
 import { AuthToken } from '../models/AuthToken';
 import { Match } from '../models/Match';
@@ -64,6 +65,7 @@ export async function deleteAccount(userId: string): Promise<void> {
   await Promise.all([
     Friendship.deleteMany({ $or: [{ requester: userId }, { recipient: userId }] }),
     AuthToken.deleteMany({ user: userId }),
+    AvatarImage.deleteOne({ user: userId }),
     Match.updateMany({ 'players.userId': userId }, { $set: { 'players.$[p].name': DELETED_NAME } }, { arrayFilters: [{ 'p.userId': userId }] }),
   ]);
 }

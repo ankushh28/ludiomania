@@ -8,6 +8,7 @@ import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
 import { getSocket, request } from '@/lib/socket';
 import { COLOR_HEX, lookOf, TokenLook } from '@/components/Board';
+import { Avatar } from '@/components/Avatar';
 import { GameScreen } from '@/components/GameScreen';
 import { TopBar } from '@/components/TopBar';
 import { Splash } from '@/components/Splash';
@@ -215,7 +216,7 @@ export default function RoomPage() {
             {room.members.map((m) => (
               <div key={m.userId} className="flex items-center gap-3 rounded-2xl p-2">
                 <span className="rounded-full p-[3px]" style={{ background: itemOf(m.equipped?.frame ?? 'frame-none', 'frame')?.style.ring }}>
-                  <span className="grid h-10 w-10 place-items-center rounded-full text-lg font-black text-white" style={{ background: colorOf(m.color) }}>{m.isBot ? '🤖' : m.name[0]?.toUpperCase()}</span>
+                  <span className="block h-10 w-10 text-lg"><Avatar userId={m.userId} avatar={m.avatar} name={m.name} isBot={m.isBot} fallback="initial" background={colorOf(m.color)} /></span>
                 </span>
                 <span className="flex-1 truncate font-semibold">{m.name}{m.userId === user?.id ? ' (you)' : ''}{room.hostId === m.userId ? ' 👑' : ''}</span>
                 {!m.connected && <span className="text-xs text-amber-500">offline</span>}
