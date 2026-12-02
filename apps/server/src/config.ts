@@ -29,6 +29,10 @@ const schema = z.object({
   COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   /** Optional cookie Domain, e.g. `.example.com` when the web app and API are on sibling subdomains. */
   COOKIE_DOMAIN: z.string().optional(),
+  /** Resend (https://resend.com) API key for password-reset and confirmation emails. Without it those features are switched off. */
+  RESEND_API_KEY: z.string().min(1).optional(),
+  /** Sender shown on emails, e.g. `Ludomania <noreply@ludomania.in>`. The domain must be verified in Resend. Required with RESEND_API_KEY. */
+  MAIL_FROM: z.string().min(3).optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
 });
 
@@ -57,6 +61,7 @@ export function parseConfig(env: NodeJS.ProcessEnv, readFile: (path: string) => 
       throw new Error('JWT_SECRET must be a random value of at least 32 characters in production (for example: openssl rand -hex 32)');
     }
   }
+  if (parsed.RESEND_API_KEY && !parsed.MAIL_FROM) throw new Error('MAIL_FROM is required when RESEND_API_KEY is set (for example: Ludomania <noreply@ludomania.in>)');
   return parsed;
 }
 

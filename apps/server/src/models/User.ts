@@ -58,6 +58,8 @@ const userSchema = new Schema(
       lastStep: { type: Number, default: 0 },
       recovery: { type: [String], default: [], select: false },
     },
+    /** True once the address was confirmed by an emailed link (or came verified from Google/Apple). */
+    emailVerified: { type: Boolean, default: false },
     banned: { type: Boolean, default: false },
     role: { type: String, enum: ['user', 'moderator', 'admin'], default: 'user' },
   },

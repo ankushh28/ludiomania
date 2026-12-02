@@ -1,6 +1,8 @@
 import { api, AuthResult } from './api';
 
 export interface Providers {
+  /** Whether the server can send email (password reset and confirmation). */
+  email: boolean;
   google: { clientId: string } | null;
   apple: { clientId: string; redirectURI: string } | null;
 }

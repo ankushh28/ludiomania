@@ -6,6 +6,8 @@ import { MemoryBus } from '../src/lib/bus';
 import { Leader } from '../src/lib/leader';
 import { Rpc } from '../src/lib/rpc';
 import { hotp } from '../src/lib/totp';
+import type { MailMessage, Mailer } from '../src/lib/mailer';
+import { AuthToken } from '../src/models/AuthToken';
 import { AdminLog } from '../src/models/AdminLog';
 import { Friendship } from '../src/models/Friendship';
 import { Match } from '../src/models/Match';
@@ -420,6 +422,78 @@ describe.skipIf(!uri)('REST API on a real database', () => {
       });
     });
   });
+  describe('email links', () => {
+    const sent: MailMessage[] = [];
+    const mailer: Mailer = { enabled: true, send: async (m) => void sent.push(m) };
+    const mailApp = createApp('http://localhost:3000', { registerLimit: 100_000, loginLimit: 100_000, authLimit: 100_000, emailLimit: 100_000, mailer });
+    const linkOf = (m: MailMessage) => new URL(m.text.match(/https?:\/\/\S+/)![0]).searchParams.get('token')!;
+    const register = async (name: string) => {
+      const email = `${name.toLowerCase()}@mail.test`;
+      const res = await request(mailApp).post('/api/auth/register').send({ name, email, password: PASSWORD }).expect(201);
+      return { email, id: res.body.user.id as string, auth: { Authorization: `Bearer ${res.body.token}` } };
+    };
+    const settle = () => new Promise((r) => setTimeout(r, 50));
+    // Registering sends a confirmation email in the background; tests that count emails start after it has gone out.
+    const registerQuietly = async (name: string) => { const u = await register(name); await settle(); sent.length = 0; return u; };
+
+    it('confirms the address from the link, once', async () => {
+      sent.length = 0;
+      const u = await register('Verifier');
+      await settle();
+      expect(sent).toHaveLength(1);
+      expect(sent[0].to).toBe(u.email);
+      expect((await request(mailApp).get('/api/auth/security').set(u.auth)).body.email).toMatchObject({ address: u.email, verified: false });
+      const token = linkOf(sent[0]);
+      await request(mailApp).post('/api/auth/verify').send({ token }).expect(204);
+      expect((await request(mailApp).get('/api/auth/security').set(u.auth)).body.email.verified).toBe(true);
+      expect((await request(mailApp).post('/api/auth/verify').send({ token }).expect(400)).body.code).toBe('INVALID_LINK'); // used up
+      await request(mailApp).post('/api/auth/verify/send').set(u.auth).expect(409); // already confirmed
+    });
+
+    it('resets a forgotten password: the link works once, signs everyone out and unlocks the account', async () => {
+      const u = await registerQuietly('Forgetful');
+      await request(mailApp).post('/api/auth/forgot').send({ email: u.email }).expect(204);
+      await settle();
+      expect(sent).toHaveLength(1);
+      expect(sent[0].subject).toMatch(/Reset/);
+      const token = linkOf(sent[0]);
+
+      await User.updateOne({ _id: u.id }, { loginFailures: 5, lockedUntil: new Date(Date.now() + 600_000) });
+      await request(mailApp).post('/api/auth/reset').send({ token, password: 'short' }).expect(400); // too short: the link is not used up
+      await request(mailApp).post('/api/auth/reset').send({ token, password: 'brand-new-password' }).expect(204);
+      await request(mailApp).get('/api/users/me').set(u.auth).expect(401); // old session revoked
+      await request(mailApp).post('/api/auth/login').send({ email: u.email, password: PASSWORD }).expect(401);
+      await request(mailApp).post('/api/auth/login').send({ email: u.email, password: 'brand-new-password' }).expect(200);
+      expect((await request(mailApp).post('/api/auth/reset').send({ token, password: 'another-password-1' }).expect(400)).body.code).toBe('INVALID_LINK');
+    });
+
+    it('answers the same for unknown addresses and sends nothing', async () => {
+      sent.length = 0;
+      await request(mailApp).post('/api/auth/forgot').send({ email: 'nobody@mail.test' }).expect(204);
+      await settle();
+      expect(sent).toHaveLength(0);
+    });
+
+    it('sends at most one reset email a minute per account and rejects expired or made-up links', async () => {
+      const u = await registerQuietly('Impatient');
+      await request(mailApp).post('/api/auth/forgot').send({ email: u.email }).expect(204);
+      await request(mailApp).post('/api/auth/forgot').send({ email: u.email }).expect(204);
+      await settle();
+      expect(sent).toHaveLength(1);
+      await AuthToken.updateMany({ user: u.id }, { expiresAt: new Date(Date.now() - 1000) });
+      await request(mailApp).post('/api/auth/reset').send({ token: linkOf(sent[0]), password: 'brand-new-password' }).expect(400); // expired
+      await request(mailApp).post('/api/auth/reset').send({ token: 'x'.repeat(43), password: 'brand-new-password' }).expect(400); // never existed
+    });
+
+    it('does nothing for guests and social accounts, and reports email as off when no provider is set', async () => {
+      const g = await request(app).post('/api/auth/guest').send({}).expect(201);
+      expect(g.body.user.id).toBeTruthy();
+      expect((await request(app).get('/api/auth/providers').expect(200)).body.email).toBe(false);
+      expect((await request(app).post('/api/auth/forgot').send({ email: 'a@b.test' }).expect(503)).body.code).toBe('UNAVAILABLE');
+      expect((await request(mailApp).get('/api/auth/providers').expect(200)).body.email).toBe(true);
+    });
+  });
+
   describe('cookie sessions', () => {
     const webOrigin = 'http://localhost:3000';
     const cookieApp = createApp(webOrigin, { registerLimit: 100_000, loginLimit: 100_000, authLimit: 100_000, cookieAuth: { origin: webOrigin, sameSite: 'lax', secure: false } });

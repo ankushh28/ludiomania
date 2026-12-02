@@ -224,6 +224,17 @@ echo 'export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml' >> ~/.bash
 source ~/.bashrc
 ```
 
+### Email (password reset) with Resend
+Without this, players who forget a password cannot get back in, so set it up before you invite people.
+1. Create a free account at https://resend.com and make an **API key**.
+2. In Resend open **Domains**, add `ludomania.in`, and create the DNS records it shows (where you manage the domain). Wait until the domain says **Verified**.
+3. Put these two lines in `.env` (see `.env.example`):
+```
+RESEND_API_KEY=re_your_key
+MAIL_FROM=Ludomania <noreply@ludomania.in>
+```
+4. Restart the server: `docker compose up -d --force-recreate server`. The log-in form now shows **Forgot password?**.
+
 ## Part 8. Start everything
 
 ```bash

@@ -4,7 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
 interface SessionRow { id: string; createdAt: string; ip: string; agent: string; mfa: boolean; current: boolean }
-interface Security { provider: string; canUsePassword: boolean; totpEnabled: boolean; sessions: SessionRow[] }
+interface Security {
+  provider: string; canUsePassword: boolean; totpEnabled: boolean; sessions: SessionRow[];
+  email: { address: string; verified: boolean; canSend: boolean } | null;
+}
 
 /** A short, human label for a user-agent string ("Chrome on Windows"). Falls back to the raw start of the string. */
 export function describeAgent(ua: string): string {
@@ -39,6 +42,12 @@ export function SecurityPanel() {
     onError: fail,
   });
 
+  const sendConfirmation = useMutation({
+    mutationFn: () => api('/api/auth/verify/send', { method: 'POST', body: {} }),
+    onSuccess: () => done('We sent you an email. Open the link in it to confirm your address.'),
+    onError: fail,
+  });
+
   const [setup, setSetup] = useState<{ secret: string; otpauthUrl: string } | null>(null);
   const [code, setCode] = useState('');
   const [codes, setCodes] = useState<string[] | null>(null);
@@ -67,6 +76,21 @@ export function SecurityPanel() {
     <section className="glass space-y-4 p-6" aria-label="Account security">
       <h2 className="text-lg font-bold">Security</h2>
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`rounded-xl p-2 text-sm ${msg.ok ? 'bg-emerald-500/20' : 'bg-red-500/20 text-red-600 dark:text-red-300'}`}>{msg.text}</p>}
+
+      {s.email && (
+        <div className="space-y-2">
+          <h3 className="font-semibold">Email {s.email.verified ? '✅' : ''}</h3>
+          <p className="text-sm">{s.email.address}</p>
+          {s.email.verified ? (
+            <p className="text-sm opacity-80">Confirmed. You can reset your password by email if you forget it.</p>
+          ) : s.email.canSend ? (
+            <>
+              <p className="text-sm opacity-80">Confirm this address so you can reset your password by email if you ever forget it.</p>
+              <button className="btn w-full" disabled={sendConfirmation.isPending} onClick={() => sendConfirmation.mutate()}>Send confirmation email</button>
+            </>
+          ) : <p className="text-sm opacity-80">Email confirmation is not available right now.</p>}
+        </div>
+      )}
 
       <div className="space-y-2">
         <h3 className="font-semibold">Signed-in devices</h3>

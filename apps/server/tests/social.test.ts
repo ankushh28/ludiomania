@@ -52,7 +52,7 @@ describe('social login endpoints', () => {
 
   it('reports no providers when none are configured', async () => {
     const res = await request(app).get('/api/auth/providers').expect(200);
-    expect(res.body).toEqual({ google: null, apple: null });
+    expect(res.body).toEqual({ email: false, google: null, apple: null });
   });
 
   it('hands out fresh nonces', async () => {

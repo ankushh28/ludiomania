@@ -1,4 +1,4 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
@@ -10,7 +10,8 @@ import { HttpError } from '../lib/errors';
 import { signToken, verifyToken } from '../lib/auth';
 import { clearFailures, isLocked, minutesLeft, recordFailure } from '../lib/lockout';
 import { generateSecret, openSecret, otpauthUrl, sealSecret, verifyTotp } from '../lib/totp';
-import { authenticateSession } from './users';
+import { secure, wrap } from './helpers';
+import { sendVerificationEmail, type MailContext } from './authEmail';
 import { clearSessionCookie, setSessionCookie, type CookieAuth } from '../lib/cookies';
 import { COOKIE_SESSION_TOKEN } from '@ludo/shared';
 import { claimMatchesNonce, consumeNonce, issueNonce } from '../lib/nonce';
@@ -60,10 +61,6 @@ function respond(res: Response, session: { token: string; user: PublicUser }) {
 }
 
 const displayName = z.string().trim().min(2).max(24).transform((v) => xss(v));
-const wrap =
-  (fn: (req: Request, res: Response) => Promise<void>) => (req: Request, res: Response, next: NextFunction) =>
-    fn(req, res).catch(next);
-
 // Compared against when the account does not exist, so response time doesn't reveal which emails are registered.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12);
 
@@ -93,6 +90,8 @@ authRouter.post('/register', wrap(async (req, res) => {
     provider: 'email',
     providerId: body.email.toLowerCase(),
   });
+  // Fire and forget: a mail problem must never block someone from playing.
+  void sendVerificationEmail(res.app.locals.mail as MailContext, user);
   respond(res.status(201), await issue(user, req));
 }));
 
@@ -143,12 +142,14 @@ authRouter.post('/login', wrap(async (req, res) => {
   respond(res, await issue(user, req, mfa));
 }));
 
+/** `email` must already be verified by the provider (callers only pass verified addresses). */
 async function findOrCreateSocial(provider: 'google' | 'apple', providerId: string, email: string | undefined, name: string) {
   let user = await User.findOne({ provider, providerId });
   if (!user) {
     user = await User.create({
       name: xss(name).slice(0, 24) || 'Player',
       email: email && !(await User.exists({ email })) ? email : undefined,
+      emailVerified: !!email,
       provider,
       providerId,
       avatar: `avatar-${1 + Math.floor(Math.random() * 8)}`,
@@ -159,8 +160,9 @@ async function findOrCreateSocial(provider: 'google' | 'apple', providerId: stri
 }
 
 /** Which social providers are configured, so the web client only shows working buttons. */
-authRouter.get('/providers', (_req, res) => {
+authRouter.get('/providers', (req, res) => {
   res.json({
+    email: (req.app.locals.mail as MailContext).mailer.enabled,
     google: config.GOOGLE_CLIENT_ID ? { clientId: config.GOOGLE_CLIENT_ID } : null,
     apple: config.APPLE_CLIENT_ID ? { clientId: config.APPLE_CLIENT_ID, redirectURI: config.APPLE_REDIRECT_URI || config.CLIENT_ORIGIN } : null,
   });
@@ -205,15 +207,6 @@ authRouter.post('/logout', wrap(async (req, res) => {
 
 // ---------- Account security: sessions, password, two-factor ----------
 
-type SessionReq = Request & { session: Awaited<ReturnType<typeof authenticateSession>> };
-const needSession = async (req: Request, _res: Response, next: NextFunction) => {
-  try {
-    (req as SessionReq).session = await authenticateSession(req.headers.authorization?.replace(/^Bearer /, ''));
-    next();
-  } catch (e) { next(e); }
-};
-const secure = (fn: (req: SessionReq, res: Response) => Promise<void>) => [needSession, (req: Request, res: Response, next: NextFunction) => fn(req as SessionReq, res).catch(next)];
-
 const recoveryCodes = () => Array.from({ length: 8 }, () => { const h = randomBytes(5).toString('hex'); return `${h.slice(0, 5)}-${h.slice(5)}`; });
 
 authRouter.get('/security', ...secure(async (req, res) => {
@@ -221,7 +214,11 @@ authRouter.get('/security', ...secure(async (req, res) => {
   const sessions = (user.sessionMeta ?? []).filter((m) => user.sessions.includes(m.sid as string))
     .map((m) => ({ id: m.sid, createdAt: m.createdAt, ip: m.ip, agent: m.agent, mfa: !!m.mfa, current: m.sid === sid }))
     .sort((a, b) => +new Date(b.createdAt as Date) - +new Date(a.createdAt as Date));
-  res.json({ provider: user.provider, canUsePassword: user.provider === 'email', totpEnabled: !!user.totp?.enabled, sessions });
+  const mail = req.app.locals.mail as MailContext;
+  res.json({
+    provider: user.provider, canUsePassword: user.provider === 'email', totpEnabled: !!user.totp?.enabled, sessions,
+    email: user.provider === 'email' ? { address: user.email, verified: !!user.emailVerified, canSend: mail.mailer.enabled } : null,
+  });
 }));
 
 authRouter.delete('/sessions/:sid', ...secure(async (req, res) => {

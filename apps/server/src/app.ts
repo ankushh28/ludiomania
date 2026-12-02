@@ -10,6 +10,8 @@ import { HttpError } from './lib/errors';
 import { CookieAuth, cookieSession } from './lib/cookies';
 import { logger } from './lib/logger';
 import { authRouter } from './routes/auth';
+import { authEmailRouter, type MailContext } from './routes/authEmail';
+import { disabledMailer, type Mailer } from './lib/mailer';
 import { usersRouter } from './routes/users';
 import { friendsRouter } from './routes/friends';
 import { storeRouter } from './routes/store';
@@ -33,6 +35,10 @@ export interface AppOptions {
   loginLimit?: number;
   /** Per-IP limit for all /api/auth calls per 15 minutes. */
   authLimit?: number;
+  /** Per-IP limit for requests that send an email (password reset, confirmation) per 15 minutes. */
+  emailLimit?: number;
+  /** Sends password-reset and confirmation emails. Omitted = those features are off. */
+  mailer?: Mailer;
   /** Session-in-cookie mode (see lib/cookies.ts). Off = bearer tokens only. */
   cookieAuth?: CookieAuth;
 }
@@ -51,6 +57,8 @@ export function createApp(origin: string, options: AppOptions = {}) {
   const metrics = createMetrics();
   app.locals.metrics = metrics;
   app.set('trust proxy', 1);
+  const mail: MailContext = { mailer: options.mailer ?? disabledMailer, webOrigin: origin.replace(/\/$/, '') };
+  app.locals.mail = mail;
 
   // Request id (honours a sane incoming one from a load balancer), latency metric and one access-log line per request.
   app.use((req, res, next) => {
@@ -109,7 +117,11 @@ export function createApp(origin: string, options: AppOptions = {}) {
   // Per-IP throttles on top of the per-account lockout: sign-ups are slow to abuse, password guessing is capped per address.
   app.use('/api/auth/register', rateLimit({ windowMs: 60 * 60_000, limit: options.registerLimit ?? 10, standardHeaders: true, message: TOO_MANY, legacyHeaders: false, store: store('rl:register:'), skip: (req) => req.method !== 'POST' }));
   app.use('/api/auth/login', rateLimit({ windowMs: 15 * 60_000, limit: options.loginLimit ?? 30, standardHeaders: true, message: TOO_MANY, legacyHeaders: false, store: store('rl:login:'), skip: (req) => req.method !== 'POST' }));
-  app.use('/api/auth', rateLimit({ windowMs: 15 * 60_000, limit: options.authLimit ?? 60, standardHeaders: true, message: TOO_MANY, legacyHeaders: false, store: store('rl:auth:') }), authRouter);
+  // Emails cost money and can be used to pester someone: a few per address per 15 minutes is plenty for a real person.
+  for (const path of ['/api/auth/forgot', '/api/auth/verify/send']) {
+    app.use(path, rateLimit({ windowMs: 15 * 60_000, limit: options.emailLimit ?? 5, standardHeaders: true, message: TOO_MANY, legacyHeaders: false, store: store(`rl:${path}:`), skip: (req) => req.method !== 'POST' }));
+  }
+  app.use('/api/auth', rateLimit({ windowMs: 15 * 60_000, limit: options.authLimit ?? 60, standardHeaders: true, message: TOO_MANY, legacyHeaders: false, store: store('rl:auth:') }), authRouter, authEmailRouter(mail));
   app.use('/api/users', usersRouter);
   app.use('/api/friends', friendsRouter);
   app.use('/api/store', storeRouter);

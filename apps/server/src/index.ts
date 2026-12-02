@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import RedisStore from 'rate-limit-redis';
 import { config } from './config';
 import { createApp } from './app';
+import { createResendMailer } from './lib/mailer';
 import { dbFriends } from './friends';
 import { createRoomSystem } from './gateway';
 import { Bus, MemoryBus, RedisBus, RedisClientLike } from './lib/bus';
@@ -41,6 +42,7 @@ async function main() {
     ? { origin: new URL(config.CLIENT_ORIGIN).origin, sameSite: config.COOKIE_SAMESITE, secure: config.NODE_ENV === 'production' || config.COOKIE_SAMESITE === 'none', domain: config.COOKIE_DOMAIN }
     : undefined;
   const app = createApp(config.CLIENT_ORIGIN, {
+    mailer: config.RESEND_API_KEY && config.MAIL_FROM ? createResendMailer(config.RESEND_API_KEY, config.MAIL_FROM) : undefined,
     cookieAuth,
     metricsToken: config.METRICS_TOKEN,
     // Not ready while draining: load balancers stop sending new traffic here while running games finish.
