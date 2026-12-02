@@ -47,6 +47,7 @@ export const hi: Record<MessageKey, string> = {
   'lobby.tile.friends': 'बुलाएँ और चैट करें',
   'lobby.tile.watch': 'पब्लिक खेल देखें',
   'lobby.tile.achievements': 'सब इकट्ठा करें',
+  'lobby.offline': 'इंटरनेट नहीं? बॉट के साथ ऑफ़लाइन खेलें',
   'lobby.tile.watchTitle': 'लाइव देखें',
   'lobby.tile.rewardsTitle': 'स्पिन और मिशन',
 

@@ -50,6 +50,7 @@ export const en = {
   'lobby.tile.friends': 'Invite and chat',
   'lobby.tile.watch': 'Spectate public games',
   'lobby.tile.achievements': 'Collect them all',
+  'lobby.offline': 'No internet? Play offline against bots',
   'lobby.tile.watchTitle': 'Watch live',
   'lobby.tile.rewardsTitle': 'Spin & missions',
 

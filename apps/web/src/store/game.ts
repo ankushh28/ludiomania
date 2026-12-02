@@ -141,21 +141,29 @@ async function run() {
   if (st) useGame.setState({ shown: clone(st.tokens), ...(st.phase === 'finished' ? { celebrate: true } : {}) });
 }
 
+/**
+ * The three things a game produces, whether it runs on the server (see bindSocket) or in the browser (see lib/offlineMatch.ts).
+ * The game screen only ever looks at the store these fill.
+ */
+export const receiveRoom = (room: RoomView) => useGame.setState({ room });
+export const receiveState = (state: GameState) => {
+  useGame.setState({ state });
+  if (!running && queue.length === 0) useGame.setState({ shown: clone(state.tokens), ...(state.phase === 'finished' ? { celebrate: true } : {}) });
+};
+export const receiveEvents = (events: GameEvent[]) => {
+  // Nobody is watching a hidden tab: don't build a backlog of animations, the next state snapshot snaps the board.
+  if (typeof document !== 'undefined' && document.hidden) { queue = []; return; }
+  queue.push(...events);
+  void run();
+};
+
 /** Wires socket events into the store. Returns an unsubscribe function. */
 export function bindSocket(socket: LudoClient): () => void {
   const onConnect = () => useGame.setState({ connected: true });
   const onDisconnect = () => useGame.setState({ connected: false });
-  const onRoom = (room: RoomView) => useGame.setState({ room });
-  const onState = (state: GameState) => {
-    useGame.setState({ state });
-    if (!running && queue.length === 0) useGame.setState({ shown: clone(state.tokens), ...(state.phase === 'finished' ? { celebrate: true } : {}) });
-  };
-  const onEvents = (events: GameEvent[]) => {
-    // Nobody is watching a hidden tab: don't build a backlog of animations, the next state snapshot snaps the board.
-    if (typeof document !== 'undefined' && document.hidden) { queue = []; return; }
-    queue.push(...events);
-    void run();
-  };
+  const onRoom = receiveRoom;
+  const onState = receiveState;
+  const onEvents = receiveEvents;
   const onChat = (m: ChatMessage) => useGame.setState((s) => ({ chat: [...s.chat.slice(-99), m] }));
   let typingTimer: ReturnType<typeof setTimeout>;
   const onTyping = (p: { name: string }) => {

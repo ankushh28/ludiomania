@@ -196,6 +196,8 @@ export function Lobby() {
               </motion.button>
             </div>
 
+            <p className="relative mt-4 text-center text-sm"><Link href="/offline" className="font-semibold text-white/80 underline hover:text-white">{t('lobby.offline')}</Link></p>
+
             <div className="relative mt-4 flex gap-2">
               <input aria-label="Room code" className="input !bg-white/10 uppercase tracking-widest !text-white placeholder:normal-case placeholder:tracking-normal placeholder:text-white/40" placeholder={t('lobby.roomCode')} maxLength={8} value={code} onChange={(e) => setCode(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && code.trim().length >= 4) void join(); }} />

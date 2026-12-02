@@ -28,7 +28,7 @@ export function Hero() {
 const FEATURES = [
   ['👥', 'Play with friends', 'Create a private room and share the 5-letter code. Friends join in seconds, and you can invite people from your friends list.'],
   ['⚡', 'Quick match', 'Jump in and get seated with other players. If a seat stays empty, a bot fills it so the game never waits.'],
-  ['🤖', 'Practice against the computer', 'Start instantly against bots at your own pace to learn the rules and try Master mode.'],
+  ['🤖', 'Practice against the computer', 'Start instantly against bots at your own pace to learn the rules and try Master mode. It even works offline.'],
   ['🏆', 'Tournaments', 'Enter knockout tournaments with coin prizes. Brackets, byes and prizes are handled automatically.'],
   ['🎁', 'Daily rewards', 'Spin the lucky wheel, claim a daily bonus, finish missions and unlock achievements.'],
   ['🎨', 'Make it yours', 'Collect board themes, dice skins, token styles and avatar frames with coins you earn in the game.'],
