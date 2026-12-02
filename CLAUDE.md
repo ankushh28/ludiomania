@@ -98,3 +98,4 @@ No real-money payments yet. The season pass was removed on 2026-12-02 (code, API
 - A shell command with `rm` on a relative `../..` path is refused by the safety check; use absolute paths.
 - Production CSP has `upgrade-insecure-requests`, so a service worker cannot register on plain `http://localhost` in a production build (fine over https).
 - Pages hidden in the in-app browser freeze Framer Motion at opacity 0; contrast audits must ignore inline-style opacity (see `e2e/support/contrast.js`).
+- Board tokens are positioned in container-width units (`cqw`, see `cells()` in `Board.tsx`), not in percent of their own size: a token that changes size (stacked, entering a yard) must never move. `cutFlash` is cleared right after the capture animation, otherwise the captured token stays shrunk. Docker Desktop may hold port 3000 on the dev machine: run `next dev -p 3200`.

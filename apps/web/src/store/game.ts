@@ -116,7 +116,8 @@ async function run() {
         await sleep(380);
         const shown = clone(useGame.getState().shown);
         shown[ev.color]![ev.token] = -1;
-        useGame.setState({ shown });
+        // The flash is over: clear it, or the captured token would stay shrunk where it lands in its yard.
+        useGame.setState({ shown, cutFlash: null });
         await sleep(180);
         break;
       }

@@ -238,7 +238,7 @@ export function Lobby() {
           <motion.div key={tile.href} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.06 }} whileHover={{ y: -6, rotate: -1 }} whileTap={{ scale: 0.96 }}>
             <Link href={tile.href} onClick={() => play('click')} className="block h-full rounded-2xl p-4 text-white shadow-lg ring-1 ring-white/20" style={{ background: `linear-gradient(135deg, ${tile.from}, ${tile.to})` }}>
               <span className="text-3xl drop-shadow" aria-hidden="true">{tile.icon}</span>
-              <span className="mt-2 block font-extrabold leading-tight">{tile.title}</span>
+              <span className="mt-2 block font-extrabold leading-tight">{t(tile.title)}</span>
               <span className="text-[11px] font-medium text-white/80">{t(tile.sub)}</span>
             </Link>
           </motion.div>

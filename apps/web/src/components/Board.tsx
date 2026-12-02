@@ -123,7 +123,9 @@ const NORMAL = 0.74;
 const YARD_SIZE = 0.8;
 const STACKED = 0.5;
 const STACK_OFFSETS: [number, number][] = [[-0.2, -0.2], [0.2, 0.2], [0.2, -0.2], [-0.2, 0.2]];
-const pct = (cells: number) => `${(cells / 15) * 100}%`;
+/** A distance in board cells as a length: 1% of the board's width is 1 cqw, and the board is 15 cells wide. Independent of the token's own size. */
+const cells = (n: number) => `${(n / 15) * 100}cqw`;
+const pct = (n: number) => `${(n / 15) * 100}%`;
 
 interface Placed { color: Color; idx: number; x: number; y: number; size: number }
 
@@ -184,9 +186,9 @@ function BoardView({ tokens, movable, cutFlash, onPick, theme = CLASSIC, looks =
                 onClick={() => onPick(t.idx)}
                 initial={false}
                 animate={{
-                  // Moves with a GPU transform (percent of the token's own size), never by animating layout properties.
-                  x: `${((t.x - t.size / 2) / t.size) * 100}%`,
-                  y: `${((t.y - t.size / 2) / t.size) * 100}%`,
+                  // Moves with a GPU transform in board units, never by animating layout properties, so a token changing size (when stacked) cannot move it.
+                  x: cells(t.x - t.size / 2),
+                  y: cells(t.y - t.size / 2),
                   scale: flash ? [1, 1.6, 0.2] : isMovable ? [1, 1.14, 1] : 1,
                   rotate: flash ? [0, 30, -30, 0] : 0,
                   opacity: flash ? [1, 1, 0.3] : 1,
