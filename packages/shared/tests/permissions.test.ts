@@ -13,7 +13,7 @@ describe('roles and permissions', () => {
     expect(can('moderator', 'reports.review')).toBe(true);
     expect(can('moderator', 'users.ban')).toBe(true);
     expect(can('moderator', 'users.list')).toBe(true);
-    for (const p of ['economy.grant', 'tournaments.manage', 'logs.view', 'roles.manage'] as const) expect(can('moderator', p)).toBe(false);
+    for (const p of ['economy.grant', 'tournaments.manage', 'announcements.manage', 'catalog.manage', 'logs.view', 'roles.manage'] as const) expect(can('moderator', p)).toBe(false);
   });
 
   it('treats unknown or missing roles as plain users', () => {

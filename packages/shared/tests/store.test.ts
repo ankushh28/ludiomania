@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CATALOG, DEFAULT_EQUIPPED, FREE_ITEM_IDS, getItem, isPurchasable, itemOf, pickPrize, SPIN_PRIZES, MISSIONS, dayKey,
+  CATALOG, DEFAULT_EQUIPPED, FREE_ITEM_IDS, getItem, isPurchasable, itemOf, pickPrize, SPIN_PRIZES, MISSIONS, dayKey, MAX_ITEM_PRICE, withOverride,
 } from '../src';
 
 describe('catalog', () => {
@@ -49,5 +49,35 @@ describe('missions', () => {
   });
   it('dayKey is a UTC date', () => {
     expect(dayKey(Date.UTC(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+  });
+});
+
+describe('admin overrides', () => {
+  const sale = CATALOG.find((i) => i.price > 0 && !i.exclusive)!;
+  const free = CATALOG.find((i) => i.price === 0)!;
+
+  it('changes the price and keeps everything else', () => {
+    const o = withOverride(sale, { itemId: sale.id, price: 7 });
+    expect(o.price).toBe(7);
+    expect(o.id).toBe(sale.id);
+    expect(isPurchasable(o)).toBe(true);
+  });
+
+  it('takes an item off sale', () => {
+    expect(isPurchasable(withOverride(sale, { itemId: sale.id, disabled: true }))).toBe(false);
+  });
+
+  it('sets an end date, and a later date reopens an item that had ended', () => {
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    expect(withOverride(sale, { itemId: sale.id, availableUntil: future }).availableUntil).toBe(future);
+    const past = new Date(Date.now() - 1000).toISOString();
+    expect(isPurchasable(withOverride(sale, { itemId: sale.id, availableUntil: past }))).toBe(false);
+    expect(isPurchasable(withOverride({ ...sale, availableUntil: past }, { itemId: sale.id, availableUntil: future }))).toBe(true);
+  });
+
+  it('never changes free items, and clamps silly prices', () => {
+    expect(withOverride(free, { itemId: free.id, price: 50, disabled: true })).toBe(free);
+    expect(withOverride(sale, { itemId: sale.id, price: -5 }).price).toBe(1);
+    expect(withOverride(sale, { itemId: sale.id, price: 1e12 }).price).toBe(MAX_ITEM_PRICE);
   });
 });

@@ -63,6 +63,10 @@ const userSchema = new Schema(
     /** Set when the player deleted their account: the row stays only as an anonymous shell for the coin ledger and match history. */
     deletedAt: { type: Date },
     banned: { type: Boolean, default: false },
+    /** End of a temporary ban; empty on a permanent one. Lifted at the player's next sign-in once it has passed. */
+    bannedUntil: { type: Date },
+    /** UTC day (YYYY-MM-DD) of the player's latest activity, so activity is recorded once a day (see lib/analytics.ts). */
+    lastActiveDay: { type: String },
     role: { type: String, enum: ['user', 'moderator', 'admin'], default: 'user' },
   },
   { timestamps: true },

@@ -11,6 +11,7 @@ import { Report } from '../models/Report';
 import { Transaction } from '../models/Transaction';
 import { User } from '../models/User';
 import { need } from '../lib/guard';
+import { banUpdate, MAX_BAN_DAYS } from '../lib/bans';
 import { ROLE_PERMISSIONS } from '@ludo/shared';
 
 type AuthedReq = Request & { user: InstanceType<typeof User> };
@@ -55,7 +56,7 @@ export function registerAdminExtras(router: Router) {
     const filter = q.q ? { $or: [{ name: new RegExp(escapeRegex(q.q), 'i') }, { email: new RegExp(escapeRegex(q.q), 'i') }] } : {};
     const [rows, total] = await Promise.all([
       User.find(filter).sort({ createdAt: -1 }).skip(q.page * q.limit).limit(q.limit)
-        .select('name email provider role banned coins diamonds xp stats createdAt').lean(),
+        .select('name email provider role banned bannedUntil coins diamonds xp stats createdAt').lean(),
       User.countDocuments(filter),
     ]);
     const online = await presence.onlineSet(rows.map((u) => String(u._id)));
@@ -64,12 +65,12 @@ export function registerAdminExtras(router: Router) {
 
   router.post('/users/:id/ban', need('users.ban'), wrap(async (req, res) => {
     const id = objectId.parse(req.params.id);
-    const { reason } = z.object({ reason: z.string().trim().min(3).max(300).transform((v) => xss(v)) }).parse(req.body);
+    const { reason, days } = z.object({ reason: z.string().trim().min(3).max(300).transform((v) => xss(v)), days: z.number().int().min(1).max(MAX_BAN_DAYS).optional() }).parse(req.body);
     if (id === String(req.user._id)) throw new HttpError(400, 'You cannot ban yourself');
-    const target = await User.findOneAndUpdate({ _id: id, role: 'user' }, { $set: { banned: true, sessions: [], sessionMeta: [] } });
+    const target = await User.findOneAndUpdate({ _id: id, role: 'user' }, banUpdate(days));
     if (!target) throw new HttpError(404, 'User not found, or is staff (change their role first)');
     notify.kick(id);
-    await logAdmin(req.user._id, 'ban', id, reason);
+    await logAdmin(req.user._id, 'ban', id, days ? `${days} days: ${reason}` : reason);
     res.json({ ok: true });
   }));
 

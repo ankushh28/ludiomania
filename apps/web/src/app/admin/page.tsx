@@ -9,37 +9,25 @@ import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
 import { PageBanner } from '@/components/PageBanner';
+import { AnalyticsTab } from '@/components/admin/AnalyticsTab';
+import { AnnouncementsTab } from '@/components/admin/AnnouncementsTab';
+import { Bars } from '@/components/admin/Bars';
+import { StoreTab } from '@/components/admin/StoreTab';
+import { TemplatesPanel } from '@/components/admin/TemplatesPanel';
 
-type Tab = 'overview' | 'reports' | 'users' | 'tournaments' | 'matches' | 'logs';
-const TABS: Tab[] = ['overview', 'reports', 'users', 'tournaments', 'matches', 'logs'];
+type Tab = 'overview' | 'analytics' | 'reports' | 'users' | 'tournaments' | 'store' | 'announcements' | 'matches' | 'logs';
+const TABS: Tab[] = ['overview', 'analytics', 'reports', 'users', 'tournaments', 'store', 'announcements', 'matches', 'logs'];
 /** Which permission each tab needs; the server enforces the same rules, this only hides what would be refused. */
 const TAB_PERMISSION: Record<Tab, Permission> = {
-  overview: 'stats.view', reports: 'reports.review', users: 'users.list', tournaments: 'tournaments.manage', matches: 'matches.view', logs: 'logs.view',
+  overview: 'stats.view', analytics: 'stats.view', reports: 'reports.review', users: 'users.list', tournaments: 'tournaments.manage',
+  store: 'catalog.manage', announcements: 'announcements.manage', matches: 'matches.view', logs: 'logs.view',
 };
 
 interface Stats { users: number; banned: number; online: number; openReports: number; matches24h: number; signups: { day: string; count: number }[]; matches: { day: string; count: number }[] }
 interface ReportRow { _id: string; reason: string; details: string; roomCode?: string; createdAt: string; reporter?: { name: string }; target?: { _id: string; name: string; banned: boolean }; openReportsAgainstTarget: number }
-interface UserRow { id: string; name: string; email?: string; provider: string; role: string; banned: boolean; online: boolean; coins: number; diamonds: number; stats: { played: number; won: number }; createdAt: string }
+interface UserRow { id: string; name: string; email?: string; provider: string; role: string; banned: boolean; bannedUntil?: string; online: boolean; coins: number; diamonds: number; stats: { played: number; won: number }; createdAt: string }
 interface MatchRow { _id: string; code: string; mode: string; endedAt: string; moves: number; players: { name: string; rank: number; isBot: boolean }[] }
 interface LogRow { _id: string; action: string; details: string; createdAt: string; admin?: { name: string }; target?: { name: string } }
-
-function Bars({ title, data }: { title: string; data: { day: string; count: number }[] }) {
-  const max = Math.max(1, ...data.map((d) => d.count));
-  return (
-    <div className="glass space-y-3 p-5">
-      <h3 className="font-bold">{title}</h3>
-      <div className="flex h-32 items-end gap-2" role="img" aria-label={`${title}: ${data.map((d) => `${d.day} ${d.count}`).join(', ')}`}>
-        {data.map((d) => (
-          <div key={d.day} className="flex flex-1 flex-col items-center gap-1">
-            <span className="text-xs font-semibold">{d.count}</span>
-            <motion.div className="w-full rounded-t-lg bg-gradient-to-t from-indigo-500 to-pink-500" initial={{ height: 0 }} animate={{ height: `${(d.count / max) * 100}%` }} style={{ minHeight: 2 }} />
-            <span className="text-[10px] opacity-60">{d.day.slice(5)}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 interface Dialog { title: string; fields: { key: string; label: string; type?: 'text' | 'number'; optional?: boolean }[]; submit: (v: Record<string, string>) => Promise<unknown>; danger?: boolean }
 
@@ -117,7 +105,7 @@ export default function AdminPage() {
   return (
     <>
       <TopBar />
-      <PageBanner icon="🛡️" title={user.role === 'moderator' ? 'Moderation' : 'Admin'} tone="rose" subtitle="Reports, players, tournaments and logs." />
+      <PageBanner icon="🛡️" title={user.role === 'moderator' ? 'Moderation' : 'Admin'} tone="rose" subtitle="Reports, players, tournaments, store, announcements and analytics." />
       <div className="mb-4 flex gap-2 overflow-x-auto" role="tablist">
         {allowedTabs.map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
@@ -178,7 +166,7 @@ export default function AdminPage() {
               <div key={u.id} className="glass flex flex-wrap items-center gap-3 p-3">
                 <span className={`h-2.5 w-2.5 rounded-full ${u.online ? 'bg-green-500' : 'bg-slate-400'}`} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{u.name} {u.role === 'admin' && '🛡️'}{u.role === 'moderator' && '🔰'} {u.banned && <span className="rounded bg-red-500/30 px-1 text-xs">banned</span>}</p>
+                  <p className="truncate font-semibold">{u.name} {u.role === 'admin' && '🛡️'}{u.role === 'moderator' && '🔰'} {u.banned && <span className="rounded bg-red-500/30 px-1 text-xs">{u.bannedUntil ? `suspended until ${new Date(u.bannedUntil).toLocaleDateString()}` : 'banned'}</span>}</p>
                   <p className="truncate text-xs opacity-70">{u.email ?? u.provider} · 🪙{u.coins} 💎{u.diamonds} · {u.stats.won}/{u.stats.played} wins</p>
                 </div>
                 {canDo('economy.grant') && <button className={small} onClick={() => setDialog({
@@ -192,8 +180,8 @@ export default function AdminPage() {
                 {canDo('users.ban') && (u.banned
                   ? <button className={small} onClick={() => unban.mutate(u.id)}>Unban</button>
                   : u.role === 'user' && <button className={`${small} !text-red-500`} onClick={() => setDialog({
-                    title: `Ban ${u.name}`, danger: true, fields: [{ key: 'reason', label: 'Reason' }],
-                    submit: async (v) => { await api(`/api/admin/users/${u.id}/ban`, { body: { reason: v.reason } }); refresh(); },
+                    title: `Ban ${u.name}`, danger: true, fields: [{ key: 'reason', label: 'Reason' }, { key: 'days', label: 'Days (leave empty for a permanent ban)', type: 'number', optional: true }],
+                    submit: async (v) => { await api(`/api/admin/users/${u.id}/ban`, { body: { reason: v.reason, ...(v.days ? { days: Number(v.days) } : {}) } }); refresh(); },
                   })}>Ban</button>)}
               </div>
             ))}
@@ -227,8 +215,13 @@ export default function AdminPage() {
           ))}
           {tournaments.data?.active.length === 0 && <p className="glass p-6">No active tournaments.</p>}
           {tAction.error && <p role="alert" className="text-sm text-red-500">{tAction.error.message}</p>}
+          <TemplatesPanel onLaunched={refresh} />
         </div>
       )}
+
+      {tab === 'analytics' && <AnalyticsTab />}
+      {tab === 'store' && <StoreTab />}
+      {tab === 'announcements' && <AnnouncementsTab />}
 
       {tab === 'matches' && (
         <div className="space-y-2">

@@ -12,6 +12,8 @@ import { need } from '../lib/guard';
 import { config } from '../config';
 import { registerAdminExtras } from './adminExtra';
 import { registerAdminTournaments } from './tournaments';
+import { registerAdminContent } from './adminContent';
+import { banUpdate, MAX_BAN_DAYS, unbanUpdate } from '../lib/bans';
 import { logAdmin } from '../models/AdminLog';
 
 type AuthedReq = Request & { user: InstanceType<typeof User> };
@@ -57,6 +59,8 @@ adminRouter.patch('/reports/:id', need('reports.review'), wrap(async (req, res) 
     status: z.enum(['actioned', 'dismissed']),
     note: z.string().trim().max(500).optional().transform((v) => (v ? xss(v) : undefined)),
     ban: z.boolean().optional(),
+    /** With `ban`: suspend for this many days instead of for good. */
+    banDays: z.number().int().min(1).max(MAX_BAN_DAYS).optional(),
   }).parse(req.body);
   if (body.ban && body.status !== 'actioned') throw new HttpError(400, 'Only actioned reports can ban');
 
@@ -67,7 +71,7 @@ adminRouter.patch('/reports/:id', need('reports.review'), wrap(async (req, res) 
   if (!report) throw new HttpError(404, 'Open report not found');
 
   if (body.ban) {
-    const target = await User.findOneAndUpdate({ _id: report.target, role: 'user' }, { $set: { banned: true, sessions: [] } });
+    const target = await User.findOneAndUpdate({ _id: report.target, role: 'user' }, banUpdate(body.banDays));
     if (target) {
       // Close the rest of this player's open reports with the same decision.
       await Report.updateMany({ target: report.target, status: 'open' }, { status: 'actioned', resolvedBy: req.user._id, resolutionNote: 'Player banned', resolvedAt: new Date() });
@@ -79,7 +83,7 @@ adminRouter.patch('/reports/:id', need('reports.review'), wrap(async (req, res) 
 }));
 
 adminRouter.post('/users/:id/unban', need('users.ban'), wrap(async (req, res) => {
-  const r = await User.updateOne({ _id: objectId.parse(req.params.id) }, { $set: { banned: false } });
+  const r = await User.updateOne({ _id: objectId.parse(req.params.id) }, unbanUpdate);
   if (r.matchedCount === 0) throw new HttpError(404, 'User not found');
   await logAdmin(req.user._id, 'unban', req.params.id);
   res.json({ ok: true });
@@ -87,3 +91,4 @@ adminRouter.post('/users/:id/unban', need('users.ban'), wrap(async (req, res) =>
 
 registerAdminExtras(adminRouter);
 registerAdminTournaments(adminRouter);
+registerAdminContent(adminRouter);

@@ -9,6 +9,7 @@ import { hotp } from '../src/lib/totp';
 import type { MailMessage, Mailer } from '../src/lib/mailer';
 import { AuthToken } from '../src/models/AuthToken';
 import { Report } from '../src/models/Report';
+import { Announcement } from '../src/models/content';
 import { AdminLog } from '../src/models/AdminLog';
 import { Friendship } from '../src/models/Friendship';
 import { Match } from '../src/models/Match';
@@ -595,6 +596,102 @@ describe.skipIf(!uri)('REST API on a real database', () => {
     it('refuses to delete staff accounts through the player route', async () => {
       const admin = await signup('Boss', { admin: true });
       await request(app).delete('/api/users/me').set(admin.auth).send({ confirm: 'DELETE', password: PASSWORD }).expect(403);
+    });
+  });
+
+  describe('admin tools', () => {
+    const asMod = async (name: string) => { const m = await signup(name); await User.updateOne({ _id: m.id }, { role: 'moderator' }); return m; };
+    const HOUR = 3_600_000;
+
+    it('announcements: staff publish, players see only the ones running now', async () => {
+      await Announcement.deleteMany({});
+      const admin = await signup('Editor', { admin: true });
+      const mod = await asMod('Helper');
+      const post = (title: string, startsInH: number, endsInH: number) => request(app).post('/api/admin/announcements').set(admin.auth)
+        .send({ title, body: 'Details here', kind: 'event', startsAt: new Date(Date.now() + startsInH * HOUR).toISOString(), endsAt: new Date(Date.now() + endsInH * HOUR).toISOString() });
+      const live = await post('Weekend cup', -1, 5).expect(201);
+      await post('Coming soon', 2, 6).expect(201);
+      await post('Old news', -6, -2).expect(201);
+      await post('Backwards', 5, 1).expect(400);
+      await request(app).post('/api/admin/announcements').set(mod.auth).send({}).expect(403);
+
+      const shown = (await request(app).get('/api/announcements').expect(200)).body;
+      expect(shown.map((a: { title: string }) => a.title)).toEqual(['Weekend cup']);
+      await request(app).delete(`/api/admin/announcements/${live.body.id}`).set(admin.auth).expect(204);
+      expect((await request(app).get('/api/announcements').expect(200)).body).toEqual([]);
+    });
+
+    it('store management: a new price applies at checkout, a disabled item cannot be bought, undo restores both', async () => {
+      const admin = await signup('Merchant', { admin: true });
+      const mod = await asMod('Clerk');
+      const u = await signup('Shopper');
+      const price = async () => ((await request(app).get('/api/store').set(u.auth)).body as { id: string; price: number; purchasable: boolean }[]).find((i) => i.id === 'theme-midnight')!;
+      expect(await price()).toMatchObject({ price: 800, purchasable: true });
+
+      await request(app).put('/api/admin/catalog/theme-midnight').set(mod.auth).send({ price: 10, reason: 'sale' }).expect(403);
+      await request(app).put('/api/admin/catalog/theme-classic').set(admin.auth).send({ price: 10, reason: 'free item' }).expect(400);
+      await request(app).put('/api/admin/catalog/theme-midnight').set(admin.auth).send({ price: 100, reason: 'launch sale' }).expect(200);
+      expect(await price()).toMatchObject({ price: 100, purchasable: true });
+      await request(app).post('/api/store/buy').set(u.auth).send({ itemId: 'theme-midnight' }).expect(201);
+      expect((await request(app).get('/api/users/me').set(u.auth)).body.coins).toBe(900); // charged the sale price
+
+      await request(app).put('/api/admin/catalog/theme-sunset').set(admin.auth).send({ disabled: true, reason: 'pulled' }).expect(200);
+      await request(app).post('/api/store/buy').set(u.auth).send({ itemId: 'theme-sunset' }).expect(400);
+      const list = (await request(app).get('/api/admin/catalog').set(admin.auth).expect(200)).body as { id: string; overridden: boolean }[];
+      expect(list.find((i) => i.id === 'theme-sunset')?.overridden).toBe(true);
+      await request(app).delete('/api/admin/catalog/theme-sunset').set(admin.auth).expect(204);
+      await request(app).delete('/api/admin/catalog/theme-sunset').set(admin.auth).expect(404);
+      await request(app).post('/api/store/buy').set(u.auth).send({ itemId: 'theme-sunset' }).expect(402); // on sale again; this player cannot afford 1200 after the first purchase
+    });
+
+    it('temporary bans end by themselves at the next sign-in; permanent ones do not', async () => {
+      const mod = await asMod('Warden');
+      const u = await signup('Rowdy');
+      await request(app).post(`/api/admin/users/${u.id}/ban`).set(mod.auth).send({ reason: 'cool off', days: 3 }).expect(200);
+      await request(app).get('/api/users/me').set(u.auth).expect(401); // sessions ended
+      const denied = await request(app).post('/api/auth/login').send({ email: u.email, password: PASSWORD }).expect(403);
+      expect(denied.body.code).toBe('ACCOUNT_BANNED');
+      expect(denied.body.error).toMatch(/suspended until/);
+
+      await User.updateOne({ _id: u.id }, { bannedUntil: new Date(Date.now() - 1000) });
+      await request(app).post('/api/auth/login').send({ email: u.email, password: PASSWORD }).expect(200);
+      expect(await User.findOne({ _id: u.id, banned: false, bannedUntil: { $exists: false } })).toBeTruthy();
+
+      await request(app).post(`/api/admin/users/${u.id}/ban`).set(mod.auth).send({ reason: 'final' }).expect(200); // no days = permanent
+      const forever = await request(app).post('/api/auth/login').send({ email: u.email, password: PASSWORD }).expect(403);
+      expect(forever.body.error).toMatch(/banned/);
+      await request(app).post(`/api/admin/users/${u.id}/unban`).set(mod.auth).send({}).expect(200);
+      await request(app).post('/api/auth/login').send({ email: u.email, password: PASSWORD }).expect(200);
+    });
+
+    it('analytics: counts daily actives and signups, and reports retention per signup day', async () => {
+      const admin = await signup('Analyst', { admin: true });
+      await signup('Visitor');
+      const user = await signup('Visitor2');
+      await request(app).get('/api/users/me').set(user.auth).expect(200);
+      await new Promise((r) => setTimeout(r, 100));
+      const a = (await request(app).get('/api/admin/analytics').set(admin.auth).expect(200)).body;
+      expect(a.dau).toHaveLength(30);
+      expect(a.activeToday).toBeGreaterThanOrEqual(2);
+      expect(a.weeklyActive).toBeGreaterThanOrEqual(a.activeToday);
+      expect(a.signups.at(-1).count).toBeGreaterThanOrEqual(3);
+      expect(a.retention).toHaveLength(14);
+      const today = a.retention.at(-1);
+      expect(today.size).toBeGreaterThanOrEqual(3);
+      expect(today.day1).toBeNull(); // tomorrow has not happened yet
+      await request(app).get('/api/admin/analytics').set((await signup('Nobody')).auth).expect(403);
+    });
+
+    it('tournament templates: save a set-up and launch it into a real tournament', async () => {
+      const admin = await signup('Organiser', { admin: true });
+      const t = await request(app).post('/api/admin/tournament-templates').set(admin.auth).send({ name: 'Daily 8', size: 8, entryFee: 50, startsInMinutes: 30 }).expect(201);
+      await request(app).post('/api/admin/tournament-templates').set(admin.auth).send({ name: 'Bad', size: 6, entryFee: 0, startsInMinutes: 30 }).expect(400);
+      expect((await request(app).get('/api/admin/tournament-templates').set(admin.auth).expect(200)).body.length).toBeGreaterThanOrEqual(1);
+      await request(app).post(`/api/admin/tournament-templates/${t.body.id}/launch`).set(admin.auth).expect(201);
+      const open = (await request(app).get('/api/tournaments').set(admin.auth).expect(200)).body.active as { name: string; size: number; entryFee: number }[];
+      expect(open.find((x) => x.name === 'Daily 8')).toMatchObject({ size: 8, entryFee: 50 });
+      await request(app).delete(`/api/admin/tournament-templates/${t.body.id}`).set(admin.auth).expect(204);
+      await request(app).post(`/api/admin/tournament-templates/${t.body.id}/launch`).set(admin.auth).expect(404);
     });
   });
 

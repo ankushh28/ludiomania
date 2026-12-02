@@ -8,6 +8,8 @@ import { AvatarImage } from '../models/AvatarImage';
 import { Match } from '../models/Match';
 import { Transaction } from '../models/Transaction';
 import { toPublic } from './auth';
+import { enforceBan } from '../lib/bans';
+import { touchActivity } from '../lib/analytics';
 import { cached } from '../lib/cache';
 
 /** Validates a bearer token against the user's active sessions (supports revocation) and returns which session it is. */
@@ -21,7 +23,8 @@ export async function authenticateSession(token: string | undefined) {
   }
   const user = await User.findById(p.sub);
   if (!user || !user.sessions.includes(p.sid)) throw new HttpError(401, 'Session expired');
-  if (user.banned) throw new HttpError(403, 'Account banned');
+  await enforceBan(user);
+  void touchActivity(user).catch(() => undefined);
   const mfa = !!user.sessionMeta?.find((m) => m.sid === p.sid)?.mfa;
   return { user, sid: p.sid, mfa };
 }

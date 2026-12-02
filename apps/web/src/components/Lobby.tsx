@@ -9,6 +9,7 @@ import { api, LeaderRow } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { getSocket, request } from '@/lib/socket';
 import { play } from '@/lib/sound';
+import { AnnouncementBanner } from '@/components/AnnouncementBanner';
 import { Avatar } from '@/components/Avatar';
 import { Dice } from '@/components/Dice';
 import { TopBar } from '@/components/TopBar';
@@ -115,6 +116,7 @@ export function Lobby() {
   return (
     <>
       <TopBar />
+      <AnnouncementBanner />
       <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)_300px]">
         {/* ---- player card ---- */}
         <motion.aside initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} aria-label="Your profile" className="glass order-2 space-y-4 p-5 lg:order-1">

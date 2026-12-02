@@ -25,6 +25,8 @@ interface ItemBase<T extends ItemType, S> {
   price: number;
   /** Exclusive items are only obtainable through rewards (for example a special event), never bought. */
   exclusive?: boolean;
+  /** Taken off sale by an admin (see CatalogOverride). Players who already own the item keep it. */
+  disabled?: boolean;
   /** Limited items can only be bought before this ISO timestamp. */
   availableUntil?: string;
   style: S;
@@ -76,10 +78,31 @@ export function itemOf<T extends ItemType>(id: string, type: T): Extract<Catalog
 }
 
 export function isPurchasable(item: CatalogItem, now = Date.now()): boolean {
-  if (item.price <= 0 || item.exclusive) return false;
+  if (item.price <= 0 || item.exclusive || item.disabled) return false;
   return !item.availableUntil || Date.parse(item.availableUntil) > now;
 }
 
 export function isEquipSlot(t: ItemType): t is EquipSlot {
   return t !== 'emojiPack';
+}
+
+/** Changes an admin can make to a catalog item without a new release: its price, whether it is on sale, and until when. */
+export interface CatalogOverride {
+  itemId: string;
+  price?: number;
+  disabled?: boolean;
+  /** ISO date after which the item can no longer be bought (replaces the item's own end date, if any). */
+  availableUntil?: string;
+}
+
+export const MAX_ITEM_PRICE = 1_000_000;
+
+/** An item with an admin override applied. Free items (price 0) are never changed: everyone must keep owning them. */
+export function withOverride(item: CatalogItem, override: CatalogOverride | undefined): CatalogItem {
+  if (!override || item.price <= 0) return item;
+  const next: CatalogItem = { ...item };
+  if (override.price !== undefined) next.price = Math.min(Math.max(Math.round(override.price), 1), MAX_ITEM_PRICE);
+  if (override.disabled) next.disabled = true;
+  if (override.availableUntil) next.availableUntil = override.availableUntil;
+  return next;
 }

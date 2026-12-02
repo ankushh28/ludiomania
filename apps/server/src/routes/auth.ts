@@ -12,6 +12,8 @@ import { clearFailures, isLocked, minutesLeft, recordFailure } from '../lib/lock
 import { generateSecret, openSecret, otpauthUrl, sealSecret, verifyTotp } from '../lib/totp';
 import { secure, wrap } from './helpers';
 import { sendVerificationEmail, type MailContext } from './authEmail';
+import { enforceBan } from '../lib/bans';
+import { touchActivity } from '../lib/analytics';
 import { clearSessionCookie, setSessionCookie, type CookieAuth } from '../lib/cookies';
 import { COOKIE_SESSION_TOKEN } from '@ludo/shared';
 import { claimMatchesNonce, consumeNonce, issueNonce } from '../lib/nonce';
@@ -45,6 +47,7 @@ const adminEmails = new Set(config.ADMIN_EMAILS.split(',').map((e) => e.trim().t
 async function issue(user: InstanceType<typeof User>, req: Request, mfa = false) {
   const sid = randomUUID();
   if (user.email && adminEmails.has(user.email) && user.role !== 'admin') user.role = 'admin';
+  void touchActivity(user).catch(() => undefined); // a failure to count a visit must never block a sign-in
   user.sessions = [...(user.sessions ?? []).slice(-9), sid];
   const meta = [...(user.sessionMeta ?? []), { sid, createdAt: new Date(), ip: req.ip ?? '', agent: (req.get('user-agent') ?? '').slice(0, 200), mfa }];
   user.sessionMeta = meta.filter((m) => user.sessions.includes(m.sid as string)) as typeof user.sessionMeta;
@@ -128,7 +131,7 @@ authRouter.post('/login', wrap(async (req, res) => {
     if (user) await recordFailure(user._id);
     throw new HttpError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
   }
-  if (user.banned) throw new HttpError(403, 'Account banned');
+  await enforceBan(user);
   let mfa = false;
   if (user.totp?.enabled) {
     if (!body.totp && !body.recoveryCode) throw new HttpError(401, 'Enter the code from your authenticator app', 'TOTP_REQUIRED');
@@ -155,7 +158,7 @@ async function findOrCreateSocial(provider: 'google' | 'apple', providerId: stri
       avatar: `avatar-${1 + Math.floor(Math.random() * 8)}`,
     });
   }
-  if (user.banned) throw new HttpError(403, 'Account banned');
+  await enforceBan(user);
   return user;
 }
 

@@ -52,6 +52,14 @@ tournamentsRouter.post('/:id/leave', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+/** Opens a tournament for registration. Returns its id. */
+export async function openTournament(t: { name: string; size: number; entryFee: number; startsAt: Date }, createdBy: unknown): Promise<string> {
+  if (t.startsAt.getTime() < Date.now() + 60_000) throw new HttpError(400, 'Start time must be at least a minute in the future');
+  const created = await Tournament.create({ ...t, createdBy });
+  await logAdmin(createdBy, 'tournament-create', undefined, `${created.name} (${created.size} players, fee ${created.entryFee})`);
+  return String(created._id);
+}
+
 /** Admin-only; mounted on the admin router (which enforces the role). */
 export function registerAdminTournaments(router: Router) {
   router.post('/tournaments', need('tournaments.manage'), wrap(async (req, res) => {
@@ -61,10 +69,7 @@ export function registerAdminTournaments(router: Router) {
       entryFee: z.number().int().min(0).max(100_000),
       startsAt: z.string().datetime(),
     }).parse(req.body);
-    if (Date.parse(b.startsAt) < Date.now() + 60_000) throw new HttpError(400, 'Start time must be at least a minute in the future');
-    const t = await Tournament.create({ ...b, startsAt: new Date(b.startsAt), createdBy: req.user._id });
-    await logAdmin(req.user._id, 'tournament-create', undefined, `${t.name} (${t.size} players, fee ${t.entryFee})`);
-    res.status(201).json({ id: String(t._id) });
+    res.status(201).json({ id: await openTournament({ ...b, startsAt: new Date(b.startsAt) }, req.user._id) });
   }));
 
   router.post('/tournaments/:id/cancel', need('tournaments.manage'), wrap(async (req, res) => {

@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { CATALOG, FREE_ITEM_IDS, getItem, isEquipSlot, isPurchasable } from '@ludo/shared';
+import { FREE_ITEM_IDS, getItem, isEquipSlot, isPurchasable } from '@ludo/shared';
+import { effectiveCatalog, effectiveItem } from '../lib/storeCatalog';
 import { HttpError } from '../lib/errors';
 import { Transaction } from '../models/Transaction';
 import { User, UserDoc } from '../models/User';
@@ -27,13 +28,13 @@ storeRouter.use(async (req, _res, next) => {
 
 storeRouter.get('/', wrap(async (req, res) => {
   const owned = new Set([...FREE_ITEM_IDS, ...req.user.inventory]);
-  res.json(CATALOG.map((item) => ({ ...item, owned: owned.has(item.id), purchasable: isPurchasable(item) })));
+  res.json((await effectiveCatalog()).map((item) => ({ ...item, owned: owned.has(item.id), purchasable: isPurchasable(item) })));
 }));
 
 /** Purchases are a single atomic update guarded by balance and ownership, so double-clicks and races cannot overspend or double-buy. */
 storeRouter.post('/buy', wrap(async (req, res) => {
   const { itemId } = body.parse(req.body);
-  const item = getItem(itemId);
+  const item = await effectiveItem(itemId);
   if (!item) throw new HttpError(404, 'Item not found');
   if (!isPurchasable(item)) throw new HttpError(400, 'This item is not for sale');
   if (FREE_ITEM_IDS.includes(itemId)) throw new HttpError(400, 'You already own this item');
