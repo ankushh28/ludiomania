@@ -4,7 +4,11 @@ import { expect, test } from '@playwright/test';
 const API = process.env.E2E_API_URL ?? 'http://localhost:4000';
 
 const stub = (page: import('@playwright/test').Page, providers: unknown) =>
-  page.route(`${API}/api/auth/providers`, (route) => route.fulfill({ json: providers, headers: { 'access-control-allow-origin': '*' } }));
+  // The app sends cookies with API calls, so a browser only accepts the answer if it names the page's origin (a wildcard is refused).
+  page.route(`${API}/api/auth/providers`, (route) => route.fulfill({
+    json: { email: false, ...(providers as object) },
+    headers: { 'access-control-allow-origin': route.request().headers().origin ?? '*', 'access-control-allow-credentials': 'true' },
+  }));
 
 test('shows no social section when no provider is configured', async ({ page }) => {
   await stub(page, { google: null, apple: null });

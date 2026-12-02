@@ -33,6 +33,10 @@ const schema = z.object({
   RESEND_API_KEY: z.string().min(1).optional(),
   /** Sender shown on emails, e.g. `Ludomania <noreply@ludomania.in>`. The domain must be verified in Resend. Required with RESEND_API_KEY. */
   MAIL_FROM: z.string().min(3).optional(),
+  /** Per-IP limits (per 15 minutes, sign-ups per hour) on sign-in related requests. The defaults suit real traffic; automated test runs create many accounts from one address and raise them. */
+  AUTH_RATE_LIMIT: z.coerce.number().int().min(1).optional(),
+  LOGIN_RATE_LIMIT: z.coerce.number().int().min(1).optional(),
+  REGISTER_RATE_LIMIT: z.coerce.number().int().min(1).optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
 });
 

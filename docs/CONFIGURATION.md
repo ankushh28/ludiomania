@@ -21,6 +21,7 @@ All server settings are environment variables, validated at boot by `apps/server
 | `APPLE_CLIENT_ID` | unset | | Enables Apple sign-in (Services ID). |
 | `APPLE_REDIRECT_URI` | web origin | | Must match a Return URL on the Apple Services ID. |
 | `REQUIRE_STAFF_2FA` | `false` | | `true`: admin/moderator routes only accept sessions opened with email + password + a two-factor code. Staff must first turn on 2FA on their profile, then sign in again. |
+| `AUTH_RATE_LIMIT`, `LOGIN_RATE_LIMIT`, `REGISTER_RATE_LIMIT` | 60 / 30 / 10 | | Per-IP limits for all sign-in requests (per 15 min), password log-ins (per 15 min) and sign-ups (per hour). Leave unset in production; the end-to-end test run raises them because it creates many accounts from one address. |
 | `RESEND_API_KEY` | unset | | API key from https://resend.com. Turns on password-reset and email-confirmation emails. Unset = those features are off and the "Forgot password" link is hidden. |
 | `MAIL_FROM` | unset | | Sender, e.g. `Ludomania <noreply@ludomania.in>`. The domain must be verified in Resend. Required when `RESEND_API_KEY` is set. |
 | `COOKIE_AUTH` | `false` | recommended in production | `true`: the session lives in an httpOnly cookie (`ludo_session`) and the login response carries only the placeholder `cookie`, so page scripts never see a token. Requires the web app and API on the same site (e.g. `app.example.com` + `api.example.com`; set `COOKIE_DOMAIN=.example.com` if the cookie must be shared). Browsers drop the cookie over plain http in production (it is `Secure`). |

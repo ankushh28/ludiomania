@@ -44,6 +44,9 @@ async function main() {
   const app = createApp(config.CLIENT_ORIGIN, {
     mailer: config.RESEND_API_KEY && config.MAIL_FROM ? createResendMailer(config.RESEND_API_KEY, config.MAIL_FROM) : undefined,
     cookieAuth,
+    authLimit: config.AUTH_RATE_LIMIT,
+    loginLimit: config.LOGIN_RATE_LIMIT,
+    registerLimit: config.REGISTER_RATE_LIMIT,
     metricsToken: config.METRICS_TOKEN,
     // Not ready while draining: load balancers stop sending new traffic here while running games finish.
     readiness: async () => !draining && mongoose.connection.readyState === 1 && (!redis || (await redis.ping()) === 'PONG'),
