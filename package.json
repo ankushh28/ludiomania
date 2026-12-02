@@ -12,6 +12,7 @@
     "typecheck": "npm run typecheck -w @ludo/shared -w @ludo/server -w @ludo/web",
     "build": "npm run build -w @ludo/web",
     "test:coverage": "npm run test:coverage -w @ludo/shared -w @ludo/server",
-    "loadtest": "node apps/server/scripts/loadtest.mjs"
+    "loadtest": "node apps/server/scripts/loadtest.mjs",
+    "docs:api": "node apps/server/scripts/gen-api-docs.mjs"
   }
 }

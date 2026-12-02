@@ -53,13 +53,12 @@ Six to leave the yard; exact roll to finish; extra turn on a six, a cut, or a to
 - Security: JWT with revocable sessions, bcrypt, zod validation, helmet, CORS, rate limiting (HTTP and per-socket), Mongo operator sanitising, XSS sanitising of user text.
 
 ## Socket events
+The full list of realtime events with their payloads is generated from the code: [docs/SOCKETS.md](docs/SOCKETS.md).
 
-Client → server (all acked `{ok}` / `{ok:false,error}`): `room:create`, `room:join`, `room:spectate`, `room:quick`, `room:addBot`, `room:start`, `room:leave`, `game:roll`, `game:move`, `chat:send`, `chat:typing`, `invite:send`, `sync:ping`.
-Server → client: `room:update`, `room:closed`, `game:state`, `game:events`, `chat:message`, `chat:typing`, `invite:received`, `friends:changed`, `friends:presence`. Types are in `packages/shared/src/protocol.ts`.
 
 ## REST
+Every HTTP route, who may call it and which staff permission it needs is generated from the code: [docs/API.md](docs/API.md). Regenerate with `npm run docs:api`.
 
-`POST /api/auth/{guest,register,login,google,apple,logout}`, `GET|PATCH /api/users/me`, `POST /api/users/me/daily-reward`, `GET /api/users/leaderboard`, `GET /api/users/me/matches`, `GET|POST /api/friends`, `/api/friends/{search,requests,blocked,block}` (see `routes/friends.ts`), `GET /api/store`, `POST /api/store/{buy,equip}`, `GET|POST /api/rewards/spin`, `GET /api/rewards/missions`, `POST /api/rewards/missions/:id/claim`, `GET /api/tournaments`, `GET /api/tournaments/:id`, `POST /api/tournaments/:id/{join,leave}`, admin `POST /api/admin/tournaments[/:id/{start,cancel}]`, `GET /api/achievements`, `POST /api/reports`, `/admin` dashboard (API: `GET /api/admin/{stats,users,matches,logs}`, `POST /api/admin/users/:id/{ban,grant}`), admin: `GET /api/admin/reports`, `PATCH /api/admin/reports/:id`, `POST /api/admin/users/:id/unban`, `GET /health`.
 
 ## Operations
 
@@ -112,8 +111,17 @@ Set `REDIS_URL` (docker-compose does) and run as many server instances as you li
 - Known limits: a room lives in its owner node's memory (see Scaling out); the web app sets security headers but no script CSP; JWTs live in localStorage; there is no email verification, password reset or 2FA; Apple/Google login has no web buttons yet; payments are not implemented.
 
 ## Not built yet
+What is done and what is left lives in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-Announcements, avatar store, bundles/offers, gifting, referral rewards, wallet and real-money payments, team mode, Firebase push, Cloudinary uploads, voice chat, skill-based matchmaking, and the remaining static pages (about, privacy, terms, support). The Docker images, the Playwright specs and a real multi-node Redis cluster have not been run.
+
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit, one turn of a game, the data model.
+- [docs/API.md](docs/API.md) and [docs/SOCKETS.md](docs/SOCKETS.md): generated HTTP and realtime references.
+- [docs/RUNBOOKS.md](docs/RUNBOOKS.md): what to do when something breaks.
+- [docs/DEPLOY.md](docs/DEPLOY.md): putting the site on AWS, step by step.
+- [docs/SEO.md](docs/SEO.md): search engines.
+- [docs/ROADMAP.md](docs/ROADMAP.md): what is done and what is next.
 
 ## Configuration and operations
 
