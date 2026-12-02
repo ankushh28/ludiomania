@@ -26,10 +26,10 @@ export default function PlayOnline() {
       <h2>Private rooms with friends</h2>
       <p>Create a private room and share its 5-letter code. Friends enter the code and join. You can also invite people from your friends list, chat with emoji during the game, and let others watch as spectators. Read more in <Link href="/play-ludo-with-friends">play Ludo with friends</Link>.</p>
 
-      <h2>Tournaments, seasons and rewards</h2>
+      <h2>Tournaments and rewards</h2>
       <ul>
         <li><strong>Tournaments:</strong> single-elimination brackets with coin prizes for the top places.</li>
-        <li><strong>Season pass and missions:</strong> earn season experience, complete daily missions and spin the lucky wheel.</li>
+        <li><strong>Daily rewards and missions:</strong> claim a daily bonus, complete missions and spin the lucky wheel.</li>
         <li><strong>Achievements and leaderboard:</strong> unlock achievements and climb the rankings.</li>
         <li><strong>Customisation:</strong> collect board themes, dice skins, token styles and avatar frames with coins you earn.</li>
       </ul>

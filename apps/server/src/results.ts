@@ -1,10 +1,9 @@
 import mongoose from 'mongoose';
 import {
-  AchievementDef, dayKey, evaluateAchievements, MIN_MOVES_FOR_PROGRESS, seasonXpForGame,
+  AchievementDef, dayKey, evaluateAchievements, MIN_MOVES_FOR_PROGRESS,
 } from '@ludo/shared';
 import { logger } from './lib/logger';
 import { notify } from './lib/presence';
-import { awardSeasonXp } from './lib/season';
 import { Match } from './models/Match';
 import { Transaction } from './models/Transaction';
 import { User } from './models/User';
@@ -78,7 +77,6 @@ export async function recordResult(g: FinishedGame): Promise<void> {
           $inc: { coins, xp, 'stats.played': 1, 'stats.won': won ? 1 : 0, 'missions.played': 1, 'missions.won': won ? 1 : 0 },
         });
         await Transaction.create({ user: p.userId, kind: 'match', itemId: g.code, coins, xp });
-        await awardSeasonXp(p.userId, seasonXpForGame(won));
         if (counts) {
           await updateCounters(p, won);
           await unlockAchievements(p.userId);

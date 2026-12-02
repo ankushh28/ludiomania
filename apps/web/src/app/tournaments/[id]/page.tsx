@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
+import { PageBanner } from '@/components/PageBanner';
 
 interface Detail {
   id: string; name: string; size: number; entryFee: number; status: 'registration' | 'running' | 'finished' | 'cancelled'; startsAt: string; prizePool: number;
@@ -35,13 +36,10 @@ export default function TournamentPage() {
       {error && <p role="alert" className="mt-4">{(error as Error).message}</p>}
       {data && (
         <div className="mt-2 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-3xl font-extrabold">{data.name}</h1>
-            <div className="flex gap-2 text-sm font-bold">
-              <span className="rounded-full bg-black/10 px-3 py-1">{data.status}</span>
-              <span className="rounded-full bg-amber-400 px-3 py-1 text-slate-900">🪙 {data.prizePool} pool</span>
-            </div>
-          </div>
+          <PageBanner icon="🏆" title={data.name} tone="gold">
+            <span className="chip bg-white/80 capitalize">{data.status}</span>
+            <span className="chip bg-gradient-to-b from-amber-300 to-amber-500">🪙 {data.prizePool} pool</span>
+          </PageBanner>
 
           {data.myMatch && (
             <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} className="glass flex flex-wrap items-center justify-between gap-3 p-4 ring-2 ring-green-400">

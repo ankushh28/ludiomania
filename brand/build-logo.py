@@ -53,55 +53,57 @@ def svg(viewbox, w, h, inner, title):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}" width="{w}" height="{h}" role="img" aria-label="{title}">'
             f'<title>{title}</title>{inner}</svg>\n')
 
-# ---------- the wordmark: monoline letters, height 40, drawn as stroked paths ----------
+# ---------- the wordmark: chunky "sticker" letters (thick rounded strokes, dark outline, warm gradient face), no font needed ----------
+H = 28  # letter height along the stroke centre line
 LETTERS = {  # name: (width, path)
-    'L': (24, 'M0 0 V40 H24'),
-    'U': (24, 'M0 0 V26 Q0 40 12 40 Q24 40 24 26 V0'),
-    'D': (26, 'M0 0 H8 Q26 0 26 20 Q26 40 8 40 H0 Z'),
-    'O': (28, 'M14 0 C 26 0 28 10 28 20 C 28 30 26 40 14 40 C 2 40 0 30 0 20 C 0 10 2 0 14 0 Z'),
-    'M': (30, 'M0 40 V0 L15 26 L30 0 V40'),
-    'A': (28, 'M0 40 L14 0 L28 40 M5.5 27 H22.5'),
-    'N': (26, 'M0 40 V0 L26 40 V0'),
-    'I': (0, 'M0 0 V40'),
+    'L': (18, f'M0 0 V{H} H18'),
+    'U': (20, f'M0 0 V18 Q0 {H} 10 {H} Q20 {H} 20 18 V0'),
+    'D': (22, f'M0 0 H6 Q22 0 22 14 Q22 {H} 6 {H} H0 Z'),
+    'O': (24, f'M12 0 C 21 0 24 6 24 14 C 24 22 21 {H} 12 {H} C 3 {H} 0 22 0 14 C 0 6 3 0 12 0 Z'),
+    'M': (26, f'M0 {H} V0 L13 17 L26 0 V{H}'),
+    'A': (24, f'M0 {H} L12 0 L24 {H} M5.5 19 H18.5'),
+    'N': (22, f'M0 {H} V0 L22 {H} V0'),
+    'I': (0, f'M0 0 V{H}'),
 }
 WORD = 'LUDOMANIA'
-STROKE = 7
-GAP = 17
+FACE = 8      # stroke width of the coloured letter face
+RIM = 14      # stroke width of the dark outline behind it
+GAP = 10      # distance between letters (centre line to centre line, minus letter width)
+DROP = 3      # how far the 3D "extrusion" hangs below the letters
+RIM_COLOR = '#2e1065'
 
-def wordmark(grad_id):
-    """Returns the letters plus a per-letter gradient list. Each letter lives in its own shifted coordinate system, so each
-    gradient is shifted back by the same amount; together they form one smooth gradient across the whole word."""
-    x = STROKE / 2
-    letters = []
-    for i, ch in enumerate(WORD):
+def wordmark(tag):
+    """Returns (svg body, width, height). Layers: extrusion, outline, face. Outlines of all letters are drawn before any face, so
+    neighbouring letters merge into one sticker shape instead of covering each other."""
+    pad = RIM / 2
+    x = pad
+    paths = []
+    for ch in WORD:
         w, d = LETTERS[ch]
-        letters.append((i, x, d))
+        paths.append((x, d))
         x += w + GAP
-    width = x - GAP + STROKE / 2
-    height = 40 + STROKE
-    parts = ''.join(f'<path transform="translate({lx:.1f} {STROKE / 2})" d="{d}" stroke="url(#{grad_id}{i})"/>' for i, lx, d in letters)
-    body = f'<g fill="none" stroke-width="{STROKE}" stroke-linecap="round" stroke-linejoin="round">{parts}</g>'
-    offsets = [lx for _, lx, _ in letters]
-    return body, width, height, offsets
+    width = x - GAP + pad
+    height = H + RIM + DROP
+    def layer(stroke, sw, dy=0):
+        g = ''.join(f'<path transform="translate({lx:.1f} {pad + dy:.1f})" d="{d}"/>' for lx, d in paths)
+        return f'<g fill="none" stroke="{stroke}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round">{g}</g>'
+    body = (layer('#1a0b3b', RIM, DROP) + layer(RIM_COLOR, RIM) + layer(f'url(#{tag}f)', FACE))
+    return body, width, height
 
-def word_defs(grad_id, width, stops, offsets):
-    s = ''.join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops)
-    return ''.join(
-        f'<linearGradient id="{grad_id}{i}" gradientUnits="userSpaceOnUse" x1="{-off:.1f}" y1="0" x2="{width - off:.1f}" y2="0">{s}</linearGradient>'
-        for i, off in enumerate(offsets))
+def word_defs(tag, height):
+    # one vertical gradient across the whole word: bright yellow on top, orange to pink below
+    return (f'<linearGradient id="{tag}f" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="{height:.1f}">'
+            '<stop offset="0" stop-color="#fef08a"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#f97316"/></linearGradient>')
 
-DARK_STOPS = [(0, '#c4b5fd'), (0.5, '#f0abfc'), (1, '#fdba74')]
-LIGHT_STOPS = [(0, '#5b21b6'), (0.5, '#a21caf'), (1, '#c2410c')]
-
-def lockup(stops, tag):
-    body, ww, wh, offs = wordmark(f'{tag}w')
-    mark_size = 64
+def lockup(tag):
+    body, ww, wh = wordmark(tag)
+    mark_size = 46
     scale = mark_size / 128
-    gap = 18
+    gap = 8
     total_w = mark_size + gap + ww
     height = max(mark_size, wh)
-    inner = (f'<defs>{MARK_DEFS(tag)}{word_defs(f"{tag}w", ww, stops, offs)}</defs>'
-             f'<g transform="scale({scale})">{mark_body(tag)}</g>'
+    inner = (f'<defs>{MARK_DEFS(tag)}{word_defs(tag, wh)}</defs>'
+             f'<g transform="translate(0 {(height - mark_size) / 2:.1f}) scale({scale})">{mark_body(tag)}</g>'
              f'<g transform="translate({mark_size + gap} {(height - wh) / 2:.1f})">{body}</g>')
     return svg(f'0 0 {total_w:.0f} {height:.0f}', f'{total_w:.0f}', f'{height:.0f}', inner, 'Ludomania'), total_w, height
 
@@ -111,8 +113,8 @@ def write(path, text):
         f.write(text)
 
 mark = svg('0 0 128 128', 128, 128, f'<defs>{MARK_DEFS("m")}</defs>{mark_body("m")}', 'Ludomania')
-dark, dw, dh = lockup(DARK_STOPS, 'a')
-light, _, _ = lockup(LIGHT_STOPS, 'b')
+dark, dw, dh = lockup('a')
+light, _, _ = lockup('b')  # the outlined sticker lettering reads on light and dark backgrounds alike
 
 for folder in ('brand', 'apps/web/public/brand'):
     write(os.path.join(ROOT, folder, 'ludomania-mark.svg'), mark)

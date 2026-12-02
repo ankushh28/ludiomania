@@ -9,11 +9,11 @@ describe('roles and permissions', () => {
     }
   });
 
-  it('lets moderators handle reports and bans but not money, tournaments, seasons, logs or roles', () => {
+  it('lets moderators handle reports and bans but not money, tournaments, logs or roles', () => {
     expect(can('moderator', 'reports.review')).toBe(true);
     expect(can('moderator', 'users.ban')).toBe(true);
     expect(can('moderator', 'users.list')).toBe(true);
-    for (const p of ['economy.grant', 'tournaments.manage', 'season.manage', 'logs.view', 'roles.manage'] as const) expect(can('moderator', p)).toBe(false);
+    for (const p of ['economy.grant', 'tournaments.manage', 'logs.view', 'roles.manage'] as const) expect(can('moderator', p)).toBe(false);
   });
 
   it('treats unknown or missing roles as plain users', () => {

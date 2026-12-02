@@ -5,7 +5,7 @@ import { buildCsp } from '@ludo/shared';
  * Gives every page request its own nonce and a Content-Security-Policy that only runs scripts carrying it. Next reads the
  * nonce from the request's CSP header and stamps its own scripts; the root layout stamps the theme bootstrap script.
  */
-const PRIVATE_PREFIXES = ['/room', '/admin', '/profile', '/store', '/friends', '/rewards', '/season', '/tournaments', '/achievements', '/leaderboard'];
+const PRIVATE_PREFIXES = ['/room', '/admin', '/profile', '/store', '/friends', '/rewards', '/tournaments', '/achievements', '/leaderboard'];
 
 export function middleware(req: NextRequest) {
   const nonce = btoa(crypto.randomUUID());

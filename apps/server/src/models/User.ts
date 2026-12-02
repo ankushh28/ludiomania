@@ -25,13 +25,6 @@ const userSchema = new Schema(
       frame: { type: String, default: 'frame-none' },
     },
     lastSpinAt: { type: Date },
-    season: {
-      id: String,
-      xp: { type: Number, default: 0 },
-      premium: { type: Boolean, default: false },
-      claimedFree: { type: [Number], default: [] },
-      claimedPremium: { type: [Number], default: [] },
-    },
     counters: {
       played: { type: Number, default: 0 },
       won: { type: Number, default: 0 },

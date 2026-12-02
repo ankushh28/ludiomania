@@ -17,7 +17,6 @@ import { reportsRouter } from './routes/reports';
 import { adminRouter } from './routes/admin';
 import { achievementsRouter } from './routes/achievements';
 import { tournamentsRouter } from './routes/tournaments';
-import { seasonRouter } from './routes/season';
 import { rewardsRouter } from './routes/rewards';
 import { clientErrorsRouter } from './routes/clientErrors';
 import { createMetrics } from './lib/metrics';
@@ -118,7 +117,6 @@ export function createApp(origin: string, options: AppOptions = {}) {
   app.use('/api/admin', adminRouter);
   app.use('/api/achievements', achievementsRouter);
   app.use('/api/tournaments', tournamentsRouter);
-  app.use('/api/season', seasonRouter);
   app.use('/api/rewards', rewardsRouter);
   app.use('/api/client-errors', clientErrorsRouter(metrics));
 

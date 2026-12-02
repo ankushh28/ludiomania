@@ -1,3 +1,6 @@
+/** Account XP needed per level. */
+export const XP_PER_LEVEL = 100;
+
 export interface Reward { coins?: number; diamonds?: number; xp?: number }
 
 export interface SpinPrize extends Reward { label: string; weight: number }

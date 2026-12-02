@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
+import { PageBanner } from '@/components/PageBanner';
 
 type Row = AchievementDef & { progress: number; unlockedAt: string | null };
 const TIER: Record<Tier, string> = { bronze: '#d97706', silver: '#94a3b8', gold: '#facc15' };
@@ -29,19 +30,18 @@ export default function AchievementsPage() {
   return (
     <>
       <TopBar />
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold">🏅 Achievements</h1>
-        {data && <span className="font-bold">{done}/{data.length} unlocked</span>}
-      </div>
+      <PageBanner icon="🏅" title="Achievements" tone="rose" subtitle="Play, win and cut tokens to unlock them all.">
+        {data && <span className="chip bg-white/85">{done}/{data.length} unlocked</span>}
+      </PageBanner>
       {data && (
-        <div className="mb-4 h-3 overflow-hidden rounded-full bg-black/20" aria-label="Overall progress">
-          <motion.div className="h-full bg-gradient-to-r from-indigo-500 to-pink-500" initial={{ width: 0 }} animate={{ width: `${(done / data.length) * 100}%` }} />
+        <div className="bar-track mb-4" aria-label="Overall progress">
+          <motion.div className="bar-fill" initial={{ width: 0 }} animate={{ width: `${(done / data.length) * 100}%` }} />
         </div>
       )}
       <div className="mb-4 flex gap-2" role="tablist">
         {FILTERS.map((f) => (
           <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}
-            className={`rounded-2xl px-4 py-2 font-bold capitalize ${filter === f ? 'bg-gradient-to-r from-indigo-500 to-pink-500 text-white' : 'bg-white/50 dark:bg-white/10'}`}>{f}</button>
+            className={`capitalize ${filter === f ? 'tab-on' : 'tab'}`}>{f}</button>
         ))}
       </div>
       {isLoading && <p>Loading…</p>}

@@ -14,7 +14,7 @@ export function Home({ hero, sections }: { hero: React.ReactNode; sections: Reac
     return (
       <>
         <header className="mb-6 flex items-center justify-between gap-3">
-          <Link href="/" aria-label="Ludomania home"><Logo height={40} /></Link>
+          <Link href="/" aria-label="Ludomania home"><Logo height={34} /></Link>
           <nav aria-label="Site" className="flex items-center gap-4 text-sm font-semibold">
             <Link href="/about" className="hidden opacity-80 hover:opacity-100 sm:inline">About</Link>
             <Link href="/contact" className="hidden opacity-80 hover:opacity-100 sm:inline">Contact</Link>

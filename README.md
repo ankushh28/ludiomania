@@ -25,7 +25,7 @@ Tests: `npm test` (engine + socket integration), `npm run typecheck`. With a Mon
 TEST_MONGODB_URI=mongodb://127.0.0.1:27017/ludo-itest npm test -w @ludo/server
 ```
 
-It covers sign-up/login, atomic daily rewards, spins, purchases, season claims and tournament entry under parallel requests, the match-result ledger, friends, reports and bans, and finished-tournament payouts. Without `TEST_MONGODB_URI` those tests are skipped. The Playwright spec in `apps/web/e2e` needs the full stack running: `npx playwright install chromium && npx playwright test -w @ludo/web`.
+It covers sign-up/login, atomic daily rewards, spins, purchases and tournament entry under parallel requests, the match-result ledger, friends, reports and bans, and finished-tournament payouts. Without `TEST_MONGODB_URI` those tests are skipped. The Playwright spec in `apps/web/e2e` needs the full stack running: `npx playwright install chromium && npx playwright test -w @ludo/web`.
 
 ## Rules implemented (`packages/shared/src/engine.ts`)
 
@@ -33,7 +33,6 @@ Six to leave the yard; exact roll to finish; extra turn on a six, a cut, or a to
 
 ## Server behaviour
 
-- Season pass: admins start a season (name + end date); a new season resets everyone to level 0 lazily. Finished games earn season XP (win 40, play 15); every 100 XP is a level, 30 levels. Each level has a free reward and a premium reward (coins, diamonds, and exclusive cosmetics at levels 10/20/30 that can't be bought in the store). Premium costs 100 diamonds and extra levels cost 10 diamonds each (diamonds are earned in game; there is no real-money payment). Rewards are defined in `packages/shared/src/season.ts`, and every claim is one guarded atomic update, so nothing pays twice.
 
 - Tournaments: admins create 4/8/16-player single-elimination events with an entry fee and start time. Players join (fee charged atomically, refunded if they leave or the event is cancelled). The event starts when full or at its start time (byes fill short fields, top seeds get them; fewer than 2 players cancels with refunds). Every match is a pre-seated 2-player room; players get a popup to join, the game starts once both open it (or after 45s), and anyone who stays offline past the reconnect grace forfeits. Prize pool = entry fees, paid 60% winner / 25% runner-up / 7.5% each semifinal loser, each payout claimed atomically so nobody is paid twice. Bracket logic is pure and tested (`packages/shared/src/tournament.ts`). Tournament state is serialised in-process and rooms are in memory, so this requires a single server instance; after a restart interrupted matches are replayed.
 
@@ -60,7 +59,7 @@ Server → client: `room:update`, `room:closed`, `game:state`, `game:events`, `c
 
 ## REST
 
-`POST /api/auth/{guest,register,login,google,apple,logout}`, `GET|PATCH /api/users/me`, `POST /api/users/me/daily-reward`, `GET /api/users/leaderboard`, `GET /api/users/me/matches`, `GET|POST /api/friends`, `/api/friends/{search,requests,blocked,block}` (see `routes/friends.ts`), `GET /api/store`, `POST /api/store/{buy,equip}`, `GET|POST /api/rewards/spin`, `GET /api/rewards/missions`, `POST /api/rewards/missions/:id/claim`, `GET /api/season`, `POST /api/season/{premium,level,claim}`, admin `GET|POST /api/admin/seasons`, `GET /api/tournaments`, `GET /api/tournaments/:id`, `POST /api/tournaments/:id/{join,leave}`, admin `POST /api/admin/tournaments[/:id/{start,cancel}]`, `GET /api/achievements`, `POST /api/reports`, `/admin` dashboard (API: `GET /api/admin/{stats,users,matches,logs}`, `POST /api/admin/users/:id/{ban,grant}`), admin: `GET /api/admin/reports`, `PATCH /api/admin/reports/:id`, `POST /api/admin/users/:id/unban`, `GET /health`.
+`POST /api/auth/{guest,register,login,google,apple,logout}`, `GET|PATCH /api/users/me`, `POST /api/users/me/daily-reward`, `GET /api/users/leaderboard`, `GET /api/users/me/matches`, `GET|POST /api/friends`, `/api/friends/{search,requests,blocked,block}` (see `routes/friends.ts`), `GET /api/store`, `POST /api/store/{buy,equip}`, `GET|POST /api/rewards/spin`, `GET /api/rewards/missions`, `POST /api/rewards/missions/:id/claim`, `GET /api/tournaments`, `GET /api/tournaments/:id`, `POST /api/tournaments/:id/{join,leave}`, admin `POST /api/admin/tournaments[/:id/{start,cancel}]`, `GET /api/achievements`, `POST /api/reports`, `/admin` dashboard (API: `GET /api/admin/{stats,users,matches,logs}`, `POST /api/admin/users/:id/{ban,grant}`), admin: `GET /api/admin/reports`, `PATCH /api/admin/reports/:id`, `POST /api/admin/users/:id/unban`, `GET /health`.
 
 ## Operations
 
@@ -108,7 +107,7 @@ Set `REDIS_URL` (docker-compose does) and run as many server instances as you li
 - Tokens are HS256 only (algorithm pinned); sessions are revocable; banned users are cut off immediately (sockets closed, sessions revoked).
 - Login does a password comparison even for unknown emails so timing doesn't reveal registered addresses.
 - User text is cleaned of angle brackets, control and bidi-override characters (React escapes on output, so nothing is double-encoded).
-- Money-like operations (purchases, spins, daily reward, missions, season claims, tournament entry/refunds/prizes) are single guarded atomic updates, never read-then-write.
+- Money-like operations (purchases, spins, daily reward, missions, tournament entry/refunds/prizes) are single guarded atomic updates, never read-then-write.
 - Games that can never finish (Master mode, no token able to enter home) end as a stalemate after 30 empty rolls per seat and are ranked by progress.
 - Known limits: a room lives in its owner node's memory (see Scaling out); the web app sets security headers but no script CSP; JWTs live in localStorage; there is no email verification, password reset or 2FA; Apple/Google login has no web buttons yet; payments are not implemented.
 

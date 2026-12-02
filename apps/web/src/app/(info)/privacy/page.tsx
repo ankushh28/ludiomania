@@ -14,7 +14,7 @@ export default function Privacy() {
       <h2>What we collect</h2>
       <ul>
         <li><b>Account details.</b> A display name and an avatar you choose. If you sign up with email, your email address and a one-way scrambled (hashed) version of your password. If you use Google or Apple sign-in, the identifier and email those services give us. Guests get a generated account with no email.</li>
-        <li><b>Game data.</b> Your matches and results, level, experience, coins, diamonds, items you own, achievements, season and tournament progress, friends and friend requests, and reports you send or that are made about you.</li>
+        <li><b>Game data.</b> Your matches and results, level, experience, coins, diamonds, items you own, achievements, tournament progress, friends and friend requests, and reports you send or that are made about you.</li>
         <li><b>Security data.</b> For each signed-in device: the time, the network address (IP address) and the browser name, so you can see and sign out your devices. If you turn on two-factor sign-in, we store your authenticator secret in encrypted form and hashed recovery codes.</li>
         <li><b>Technical data.</b> Our servers briefly log requests (page, status, timing and a request ID) to run and protect the service. If the website crashes in your browser, an error report (message, technical stack and page address) may be sent to us so we can fix it.</li>
         <li><b>Chat.</b> In-game chat and emoji are shown to the players in the room and are not saved in our database. If you report a player, the report contains only what you write in it.</li>

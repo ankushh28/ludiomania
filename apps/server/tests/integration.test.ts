@@ -9,7 +9,6 @@ import { hotp } from '../src/lib/totp';
 import { AdminLog } from '../src/models/AdminLog';
 import { Friendship } from '../src/models/Friendship';
 import { Match } from '../src/models/Match';
-import { Season } from '../src/models/Season';
 import { Tournament } from '../src/models/Tournament';
 import { Transaction } from '../src/models/Transaction';
 import { User } from '../src/models/User';
@@ -88,7 +87,6 @@ describe.skipIf(!uri)('REST API on a real database', () => {
       await request(app).post('/api/store/buy').set(u.auth).send({ itemId: 'theme-sunset' }).expect(402); // 1200 > 200
       await request(app).post('/api/store/equip').set(u.auth).send({ itemId: 'theme-royal' }).expect(403); // not owned
       await request(app).post('/api/store/equip').set(u.auth).send({ itemId: 'theme-midnight' }).expect(200);
-      await request(app).post('/api/store/buy').set(u.auth).send({ itemId: 'theme-season' }).expect(400); // exclusive: not for sale
     });
 
     it('the free spin can only be used once per day', async () => {
@@ -96,18 +94,6 @@ describe.skipIf(!uri)('REST API on a real database', () => {
       const results = await Promise.all(Array.from({ length: 5 }, () => request(app).post('/api/rewards/spin').set(u.auth).send({})));
       expect(results.filter((r) => r.status === 200)).toHaveLength(1);
       expect(results.filter((r) => r.status === 429)).toHaveLength(4);
-    });
-
-    it('season rewards require the level, pay once, and gate the premium track', async () => {
-      await Season.create({ number: 1, name: 'Test', startsAt: new Date(Date.now() - 1000), endsAt: new Date(Date.now() + 86_400_000 * 5) });
-      const u = await signup('Fay');
-      await request(app).post('/api/season/claim').set(u.auth).send({ level: 1, track: 'free' }).expect(409); // level not reached
-      await User.updateOne({ _id: u.id }, { 'season.xp': 250 });
-      const attempts = await Promise.all(Array.from({ length: 5 }, () => request(app).post('/api/season/claim').set(u.auth).send({ level: 1, track: 'free' })));
-      expect(attempts.filter((r) => r.status === 200)).toHaveLength(1);
-      await request(app).post('/api/season/claim').set(u.auth).send({ level: 2, track: 'premium' }).expect(409); // no premium pass
-      const me = (await request(app).get('/api/users/me').set(u.auth)).body;
-      expect(me.coins).toBe(1000 + 60); // level 1 free reward = 50 + 10
     });
   });
 

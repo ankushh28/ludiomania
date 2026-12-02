@@ -59,7 +59,6 @@ function IdleDice({ size }: { size: number }) {
 
 const TILES = [
   { href: '/tournaments', icon: '🏆', title: 'Tournaments', sub: 'Knockout brackets, coin prizes', from: '#f59e0b', to: '#ef4444' },
-  { href: '/season', icon: '🎟️', title: 'Season pass', sub: 'Level up for rewards', from: '#8b5cf6', to: '#ec4899' },
   { href: '/rewards', icon: '🎡', title: 'Spin & missions', sub: 'Lucky wheel, daily goals', from: '#10b981', to: '#06b6d4' },
   { href: '/store', icon: '🛍️', title: 'Store', sub: 'Boards, dice, tokens', from: '#3b82f6', to: '#6366f1' },
   { href: '/friends', icon: '👥', title: 'Friends', sub: 'Invite and chat', from: '#ec4899', to: '#f43f5e' },

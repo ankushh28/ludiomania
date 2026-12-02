@@ -10,6 +10,7 @@ import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { useSettings } from '@/store/settings';
 import { TopBar } from '@/components/TopBar';
+import { PageBanner } from '@/components/PageBanner';
 import { play } from '@/lib/sound';
 import { SecurityPanel } from '@/components/SecurityPanel';
 
@@ -47,16 +48,17 @@ export default function Profile() {
   return (
     <>
       <TopBar />
+      <PageBanner icon="👤" title="Profile" tone="violet" subtitle="Your stats, name, avatar and account security." />
       <div className="grid gap-4 md:grid-cols-2">
         <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="glass space-y-4 p-6">
-          <h1 className="text-2xl font-extrabold">{user.name}</h1>
+          <h2 className="text-2xl font-extrabold">{user.name}</h2>
           <div className="grid grid-cols-3 gap-2 text-center">
             {[['Level', user.level], ['Matches', user.stats.played], ['Win rate', `${winRate}%`], ['Coins', user.coins], ['Diamonds', user.diamonds], ['Wins', user.stats.won]].map(([k, v]) => (
               <div key={k} className="rounded-2xl bg-black/10 p-2"><div className="text-xl font-black">{v}</div><div className="text-xs opacity-70">{k}</div></div>
             ))}
           </div>
-          <div aria-label="XP progress" className="h-3 overflow-hidden rounded-full bg-black/20">
-            <motion.div className="h-full bg-gradient-to-r from-indigo-500 to-pink-500" initial={{ width: 0 }} animate={{ width: `${Math.min(100, (xpInLevel / xpNeeded) * 100)}%` }} />
+          <div aria-label="XP progress" className="bar-track">
+            <motion.div className="bar-fill" initial={{ width: 0 }} animate={{ width: `${Math.min(100, (xpInLevel / xpNeeded) * 100)}%` }} />
           </div>
           <div className="flex gap-2">
             <input className="input" value={name} minLength={2} maxLength={24} onChange={(e) => setName(e.target.value)} />

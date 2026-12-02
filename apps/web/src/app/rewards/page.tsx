@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
+import { PageBanner } from '@/components/PageBanner';
 import { play, vibrate } from '@/lib/sound';
 
 interface SpinStatus { canSpinFree: boolean; nextFreeSpinAt: number | null; extraSpinDiamonds: number }
@@ -106,9 +107,10 @@ export default function RewardsPage() {
   return (
     <>
       <TopBar />
+      <PageBanner icon="🎁" title="Rewards" tone="green" subtitle="Spin the wheel, claim your daily bonus and finish missions." />
       <div className="grid gap-4 md:grid-cols-2">
         <section className="glass space-y-4 p-6">
-          <h1 className="text-2xl font-extrabold">🎡 Lucky Spin</h1>
+          <h2 className="text-xl font-extrabold">🎡 Lucky Spin</h2>
           <Wheel rotation={rotation} />
           <button className="btn w-full" disabled={spinning || !canFree} onClick={() => spin.mutate(false)}>
             {spinning ? 'Spinning…' : canFree ? 'Free spin!' : `Next free spin in ${fmt(wait)}`}
@@ -138,7 +140,7 @@ export default function RewardsPage() {
                     <span className="font-semibold">{m.title}</span>
                     <span className="text-xs">{[m.reward.coins && `🪙${m.reward.coins}`, m.reward.diamonds && `💎${m.reward.diamonds}`, m.reward.xp && `${m.reward.xp}xp`].filter(Boolean).join(' ')}</span>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-black/20"><motion.div className="h-full bg-gradient-to-r from-indigo-500 to-pink-500" initial={{ width: 0 }} animate={{ width: `${(m.progress / m.target) * 100}%` }} /></div>
+                  <div className="bar-track !h-2"><motion.div className="bar-fill" initial={{ width: 0 }} animate={{ width: `${(m.progress / m.target) * 100}%` }} /></div>
                   <div className="flex items-center justify-between text-xs">
                     <span>{m.progress}/{m.target}</span>
                     <button className="btn !px-3 !py-1 text-xs" disabled={!done || m.claimed || claim.isPending} onClick={() => claim.mutate(m.id)}>{m.claimed ? 'Claimed ✓' : 'Claim'}</button>

@@ -23,7 +23,7 @@ interface ItemBase<T extends ItemType, S> {
   currency: Currency;
   /** 0 = free and owned by everyone. */
   price: number;
-  /** Exclusive items are only obtainable through rewards (e.g. the season pass), never bought. */
+  /** Exclusive items are only obtainable through rewards (for example a special event), never bought. */
   exclusive?: boolean;
   /** Limited items can only be bought before this ISO timestamp. */
   availableUntil?: string;
@@ -52,9 +52,6 @@ export const CATALOG: CatalogItem[] = [
   { id: 'frame-fire', type: 'frame', name: 'Inferno', rarity: 'epic', currency: 'diamonds', price: 25, style: { ring: 'linear-gradient(135deg,#f97316,#ef4444,#facc15)' } },
   { id: 'frame-rainbow', type: 'frame', name: 'Rainbow', rarity: 'legendary', currency: 'diamonds', price: 70, style: { ring: 'conic-gradient(#ef4444,#facc15,#22c55e,#3b82f6,#a855f7,#ef4444)' } },
 
-  { id: 'frame-season', type: 'frame', name: 'Season Laurel', rarity: 'legendary', currency: 'diamonds', price: 1, exclusive: true, style: { ring: 'linear-gradient(135deg,#fde68a,#f59e0b,#b45309)' } },
-  { id: 'dice-season', type: 'diceSkin', name: 'Season Obsidian', rarity: 'legendary', currency: 'diamonds', price: 1, exclusive: true, style: { face: '#18181b', pip: '#fbbf24', glow: '#fbbf24' } },
-  { id: 'theme-season', type: 'boardTheme', name: 'Season Aurora', rarity: 'legendary', currency: 'diamonds', price: 1, exclusive: true, style: { surface: '#f5f3ff', cellBorder: '#a78bfa', yardInner: 'rgba(245,243,255,.95)', ring: '#8b5cf6' } },
   { id: 'emoji-party', type: 'emojiPack', name: 'Party Pack', rarity: 'common', currency: 'coins', price: 500, style: { emojis: ['🥳', '🎊', '🍾', '💃', '🕺', '🍕'] } },
   { id: 'emoji-taunt', type: 'emojiPack', name: 'Trash Talk', rarity: 'rare', currency: 'coins', price: 900, style: { emojis: ['😏', '🤡', '💀', '🫡', '🥱', '🙄'] } },
 ];

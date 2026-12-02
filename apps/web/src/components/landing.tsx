@@ -30,7 +30,7 @@ const FEATURES = [
   ['⚡', 'Quick match', 'Jump in and get seated with other players. If a seat stays empty, a bot fills it so the game never waits.'],
   ['🤖', 'Practice against the computer', 'Start instantly against bots at your own pace to learn the rules and try Master mode.'],
   ['🏆', 'Tournaments', 'Enter knockout tournaments with coin prizes. Brackets, byes and prizes are handled automatically.'],
-  ['🎟️', 'Seasons and rewards', 'Earn season XP, spin the lucky wheel, finish daily missions and unlock achievements and exclusive looks.'],
+  ['🎁', 'Daily rewards', 'Spin the lucky wheel, claim a daily bonus, finish missions and unlock achievements.'],
   ['🎨', 'Make it yours', 'Collect board themes, dice skins, token styles and avatar frames with coins you earn in the game.'],
   ['🛡️', 'Fair play you can trust', 'Every dice roll is made on our server with a cryptographically secure random generator. Nobody, including us, can steer it.'],
   ['📱', 'Built for phones', 'Portrait and landscape layouts, reconnect after a dropped signal, and a timer that plays for you if you step away.'],

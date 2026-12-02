@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
+import { PageBanner } from '@/components/PageBanner';
 import { tokenPaint } from '@/components/Board';
 import { play } from '@/lib/sound';
 
@@ -70,14 +71,13 @@ export default function StorePage() {
   return (
     <>
       <TopBar />
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold">🛍️ Store</h1>
-        <div className="flex gap-2 font-bold"><span className="rounded-full bg-amber-400 px-3 py-1 text-slate-900">🪙 {user.coins}</span><span className="rounded-full bg-cyan-400 px-3 py-1 text-slate-900">💎 {user.diamonds}</span></div>
-      </div>
+      <PageBanner icon="🛍️" title="Store" tone="blue" subtitle="Boards, dice, tokens, frames and emoji packs.">
+        <span className="chip bg-gradient-to-b from-amber-300 to-amber-500">🪙 {user.coins}</span><span className="chip bg-gradient-to-b from-cyan-200 to-sky-400">💎 {user.diamonds}</span>
+      </PageBanner>
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => { play('click'); setTab(t.id); setMsg(null); }}
-            className={`whitespace-nowrap rounded-2xl px-4 py-2 font-bold transition ${tab === t.id ? 'bg-gradient-to-r from-indigo-500 to-pink-500 text-white shadow-lg' : 'bg-white/50 dark:bg-white/10'}`}>{t.label}</button>
+            className={tab === t.id ? 'tab-on' : 'tab'}>{t.label}</button>
         ))}
       </div>
       <AnimatePresence>
@@ -105,7 +105,7 @@ export default function StorePage() {
                   <button className="btn w-full !py-2" disabled={poor || busy} onClick={() => act.mutate({ kind: 'buy', item })} title={poor ? `Not enough ${item.currency}` : undefined}>
                     {busy ? '…' : `${item.currency === 'coins' ? '🪙' : '💎'} ${item.price}`}
                   </button>
-                ) : <span className="py-2 text-sm opacity-60">{item.exclusive ? '🎟️ Season reward' : 'Unavailable'}</span>}
+                ) : <span className="py-2 text-sm opacity-60">Unavailable</span>}
               </motion.div>
             );
           })}

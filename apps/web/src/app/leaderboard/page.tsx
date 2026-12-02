@@ -5,6 +5,7 @@ import { api, LeaderRow } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
+import { PageBanner } from '@/components/PageBanner';
 
 export default function Leaderboard() {
   const token = useAuth((s) => s.token);
@@ -15,7 +16,7 @@ export default function Leaderboard() {
   return (
     <>
       <TopBar />
-      <h1 className="mb-4 text-3xl font-extrabold">🏆 Leaderboard</h1>
+      <PageBanner icon="📊" title="Leaderboard" tone="gold" subtitle="The players with the most wins." />
       {!hydrated && <Splash />}
       {hydrated && !token && <p>Please sign in from the lobby first.</p>}
       {isLoading && <p>Loading…</p>}

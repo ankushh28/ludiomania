@@ -12,7 +12,6 @@ import { need } from '../lib/guard';
 import { config } from '../config';
 import { registerAdminExtras } from './adminExtra';
 import { registerAdminTournaments } from './tournaments';
-import { registerAdminSeasons } from './adminSeasons';
 import { logAdmin } from '../models/AdminLog';
 
 type AuthedReq = Request & { user: InstanceType<typeof User> };
@@ -88,4 +87,3 @@ adminRouter.post('/users/:id/unban', need('users.ban'), wrap(async (req, res) =>
 
 registerAdminExtras(adminRouter);
 registerAdminTournaments(adminRouter);
-registerAdminSeasons(adminRouter);

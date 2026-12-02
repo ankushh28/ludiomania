@@ -9,7 +9,7 @@ const SECRET = process.env.JWT_SECRET!;
 
 const PROTECTED = [
   '/api/users/me', '/api/users/leaderboard', '/api/friends', '/api/store', '/api/rewards/missions', '/api/rewards/spin',
-  '/api/achievements', '/api/season', '/api/tournaments', '/api/admin/stats', '/api/admin/users', '/api/admin/reports',
+  '/api/achievements', '/api/tournaments', '/api/admin/stats', '/api/admin/users', '/api/admin/reports',
 ];
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -45,7 +45,7 @@ describe('authentication guard', () => {
   }
 
   it('rejects state-changing routes without a token', async () => {
-    for (const path of ['/api/store/buy', '/api/season/claim', '/api/reports', '/api/friends/requests', '/api/users/me/daily-reward']) {
+    for (const path of ['/api/store/buy', '/api/reports', '/api/friends/requests', '/api/users/me/daily-reward']) {
       await request(app).post(path).send({}).expect(401);
     }
   });

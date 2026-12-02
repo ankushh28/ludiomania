@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
+import { PageBanner } from '@/components/PageBanner';
 import { play } from '@/lib/sound';
 
 interface Friend { id: string; name: string; avatar: string; level: number; online: boolean }
@@ -50,7 +51,7 @@ export default function FriendsPage() {
   return (
     <>
       <TopBar />
-      <h1 className="mb-4 text-3xl font-extrabold">👥 Friends</h1>
+      <PageBanner icon="👥" title="Friends" tone="blue" subtitle="Find players, add friends and invite them to a game." />
       {msg && <p role="alert" className="mb-3 rounded-2xl bg-red-500/20 p-3 text-sm text-red-600 dark:text-red-300">{msg}</p>}
       <div className="grid gap-4 md:grid-cols-2">
         <section className="glass space-y-3 p-5">

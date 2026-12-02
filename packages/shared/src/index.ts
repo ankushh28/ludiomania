@@ -5,7 +5,6 @@ export * from './catalog';
 export * from './rewards';
 export * from './achievements';
 export * from './tournament';
-export * from './season';
 export * from './profile';
 export * from './permissions';
 export * from './csp';

@@ -79,7 +79,7 @@ Every response carries `X-Request-Id`; API errors are `{ "error": message, "code
 
 Abuse limits: 5 wrong passwords or codes lock an account for 15 minutes (`ACCOUNT_LOCKED`, 429); per IP, 30 password logins per 15 minutes, 10 sign-ups per hour and 60 `/api/auth` calls per 15 minutes. A lock also stops the real owner, which is the usual trade-off; a lock clears itself after 15 minutes.
 
-Roles (`packages/shared/src/permissions.ts`): `moderator` can view stats and users, review reports and ban/unban regular users; `admin` can do everything, including money grants, tournaments, seasons, the audit log and changing roles. Guests cannot hold staff roles. Accounts listed in `ADMIN_EMAILS` become admins at sign-in.
+Roles (`packages/shared/src/permissions.ts`): `moderator` can view stats and users, review reports and ban/unban regular users; `admin` can do everything, including money grants, tournaments, the audit log and changing roles. Guests cannot hold staff roles. Accounts listed in `ADMIN_EMAILS` become admins at sign-in.
 
 ## Browser security
 

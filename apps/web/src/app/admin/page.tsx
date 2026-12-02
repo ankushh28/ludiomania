@@ -8,12 +8,13 @@ import { API_URL, api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { Splash } from '@/components/Splash';
 import { TopBar } from '@/components/TopBar';
+import { PageBanner } from '@/components/PageBanner';
 
-type Tab = 'overview' | 'reports' | 'users' | 'tournaments' | 'season' | 'matches' | 'logs';
-const TABS: Tab[] = ['overview', 'reports', 'users', 'tournaments', 'season', 'matches', 'logs'];
+type Tab = 'overview' | 'reports' | 'users' | 'tournaments' | 'matches' | 'logs';
+const TABS: Tab[] = ['overview', 'reports', 'users', 'tournaments', 'matches', 'logs'];
 /** Which permission each tab needs; the server enforces the same rules, this only hides what would be refused. */
 const TAB_PERMISSION: Record<Tab, Permission> = {
-  overview: 'stats.view', reports: 'reports.review', users: 'users.list', tournaments: 'tournaments.manage', season: 'season.manage', matches: 'matches.view', logs: 'logs.view',
+  overview: 'stats.view', reports: 'reports.review', users: 'users.list', tournaments: 'tournaments.manage', matches: 'matches.view', logs: 'logs.view',
 };
 
 interface Stats { users: number; banned: number; online: number; openReports: number; matches24h: number; signups: { day: string; count: number }[]; matches: { day: string; count: number }[] }
@@ -103,12 +104,6 @@ export default function AdminPage() {
     onSuccess: () => { setTForm({ ...tForm, name: '' }); refresh(); },
   });
   const tAction = useMutation({ mutationFn: (v: { id: string; kind: 'cancel' | 'start' }) => api(`/api/admin/tournaments/${v.id}/${v.kind}`, { method: 'POST', body: {} }), onSuccess: refresh });
-  const seasons = useQuery({ queryKey: ['admin', 'seasons'], queryFn: () => api<{ _id: string; number: number; name: string; startsAt: string; endsAt: string }[]>('/api/admin/seasons'), enabled: enabled && tab === 'season' });
-  const [sForm, setSForm] = useState({ name: '', endsAt: '' });
-  const createS = useMutation({
-    mutationFn: () => api('/api/admin/seasons', { body: { name: sForm.name, endsAt: new Date(sForm.endsAt).toISOString() } }),
-    onSuccess: () => { setSForm({ name: '', endsAt: '' }); refresh(); },
-  });
   const unban = useMutation({ mutationFn: (id: string) => api(`/api/admin/users/${id}/unban`, { method: 'POST', body: {} }), onSuccess: refresh });
 
   const hydrated = useAuth((st) => st.hydrated);
@@ -122,11 +117,11 @@ export default function AdminPage() {
   return (
     <>
       <TopBar />
-      <h1 className="mb-4 text-3xl font-extrabold">🛡️ {user.role === 'moderator' ? 'Moderation' : 'Admin'}</h1>
+      <PageBanner icon="🛡️" title={user.role === 'moderator' ? 'Moderation' : 'Admin'} tone="rose" subtitle="Reports, players, tournaments and logs." />
       <div className="mb-4 flex gap-2 overflow-x-auto" role="tablist">
         {allowedTabs.map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-            className={`rounded-2xl px-4 py-2 font-bold capitalize ${tab === t ? 'bg-gradient-to-r from-indigo-500 to-pink-500 text-white' : 'bg-white/50 dark:bg-white/10'}`}>
+            className={`capitalize ${tab === t ? 'tab-on' : 'tab'}`}>
             {t}{t === 'reports' && stats.data?.openReports ? ` (${stats.data.openReports})` : ''}
           </button>
         ))}
@@ -232,19 +227,6 @@ export default function AdminPage() {
           ))}
           {tournaments.data?.active.length === 0 && <p className="glass p-6">No active tournaments.</p>}
           {tAction.error && <p role="alert" className="text-sm text-red-500">{tAction.error.message}</p>}
-        </div>
-      )}
-
-      {tab === 'season' && (
-        <div className="space-y-4">
-          <form className="glass grid gap-3 p-5" onSubmit={(e) => { e.preventDefault(); if (confirm('Start a new season now? The running season ends immediately and all players start from level 0.')) createS.mutate(); }}>
-            <h2 className="text-lg font-bold">Start a new season</h2>
-            <input className="input" placeholder="Season name" required minLength={3} maxLength={60} value={sForm.name} onChange={(e) => setSForm({ ...sForm, name: e.target.value })} />
-            <label className="text-sm font-semibold">Ends at<input className="input mt-1" type="datetime-local" required value={sForm.endsAt} onChange={(e) => setSForm({ ...sForm, endsAt: e.target.value })} /></label>
-            {createS.error && <p role="alert" className="text-sm text-red-500">{createS.error.message}</p>}
-            <button className="btn" disabled={createS.isPending}>Start season</button>
-          </form>
-          {seasons.data?.map((s) => <div key={s._id} className="glass flex flex-wrap justify-between gap-2 p-3 text-sm"><b>#{s.number} {s.name}</b><span className="opacity-70">{time(s.startsAt)} → {time(s.endsAt)}{Date.parse(s.endsAt) > Date.now() ? ' · ACTIVE' : ''}</span></div>)}
         </div>
       )}
 

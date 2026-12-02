@@ -67,7 +67,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -16 }}
           transition={{ duration: 0.25 }}
-          className={`mx-auto min-h-dvh w-full p-4 ${pathname === '/' ? 'max-w-7xl' : 'max-w-5xl'}`}
+          className={`mx-auto min-h-dvh w-full p-4 ${pathname === '/' ? 'max-w-7xl' : 'max-w-6xl'} pb-24 lg:pb-6`}
         >
           {children}
         </motion.main>

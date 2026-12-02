@@ -18,7 +18,7 @@ export const GUIDES: Guide[] = [
     slug: 'play-ludo-online',
     title: 'Play Ludo Online Free',
     h1: 'Play Ludo Online for Free',
-    description: 'Play Ludo online free in your browser: quick matches, private rooms with friends, practice against the computer, tournaments and seasons. No download, no sign-up needed.',
+    description: 'Play Ludo online free in your browser: quick matches, private rooms with friends, practice against the computer, tournaments and daily rewards. No download, no sign-up needed.',
     keywords: ['play ludo online', 'ludo online free', 'online ludo game', 'ludo game online multiplayer', 'ludo no download'],
     updated: '2026-12-02',
   },

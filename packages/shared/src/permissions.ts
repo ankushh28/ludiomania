@@ -10,7 +10,6 @@ export const PERMISSIONS = [
   'logs.view',
   'economy.grant',
   'tournaments.manage',
-  'season.manage',
   'roles.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
