@@ -23,6 +23,8 @@ const TABS: { id: ItemType | 'inventory'; label: string }[] = [
   { id: 'inventory', label: 'Inventory' },
 ];
 const RARITY: Record<Rarity, string> = { common: '#94a3b8', rare: '#3b82f6', epic: '#a855f7', legendary: '#f59e0b' };
+/** Darker shades of the same colours: the bright ones are too pale to read as text on the light theme. */
+const RARITY_TEXT: Record<Rarity, string> = { common: '#475569', rare: '#1d4ed8', epic: '#7e22ce', legendary: '#b45309' };
 
 function Preview({ item }: { item: CatalogItem }) {
   switch (item.type) {
@@ -96,7 +98,7 @@ export default function StorePage() {
                 className="glass flex flex-col items-center gap-2 p-4" style={{ boxShadow: `0 0 0 2px ${RARITY[item.rarity]}55` }}>
                 <Preview item={item} />
                 <p className="font-bold">{item.name}</p>
-                <p className="text-xs font-semibold uppercase" style={{ color: RARITY[item.rarity] }}>{item.rarity}{item.availableUntil ? ' · limited' : ''}</p>
+                <p className="text-xs font-semibold uppercase text-[color:var(--text-light)] dark:text-[color:var(--text-dark)]" style={{ '--text-light': RARITY_TEXT[item.rarity], '--text-dark': RARITY[item.rarity] } as React.CSSProperties}>{item.rarity}{item.availableUntil ? ' · limited' : ''}</p>
                 {item.owned ? (
                   isEquipSlot(item.type) ? (
                     <button className={equipped ? 'btn-ghost w-full !py-2' : 'btn w-full !py-2'} disabled={equipped || busy} onClick={() => act.mutate({ kind: 'equip', item })}>{equipped ? 'Equipped ✓' : 'Equip'}</button>

@@ -12,6 +12,8 @@ import { PageBanner } from '@/components/PageBanner';
 
 type Row = AchievementDef & { progress: number; unlockedAt: string | null };
 const TIER: Record<Tier, string> = { bronze: '#d97706', silver: '#94a3b8', gold: '#facc15' };
+/** Darker shades for the label text, readable on the light theme. */
+const TIER_TEXT: Record<Tier, string> = { bronze: '#b45309', silver: '#475569', gold: '#a16207' };
 const FILTERS = ['all', 'unlocked', 'locked'] as const;
 
 export default function AchievementsPage() {
@@ -52,7 +54,7 @@ export default function AchievementsPage() {
             className={`glass flex items-center gap-4 p-4 ${a.unlockedAt ? '' : 'opacity-80'}`} style={{ boxShadow: a.unlockedAt ? `0 0 0 2px ${TIER[a.tier]}` : undefined }}>
             <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-3xl ${a.unlockedAt ? '' : 'grayscale'}`} style={{ background: `${TIER[a.tier]}33` }}>{a.icon}</span>
             <div className="min-w-0 flex-1 space-y-1">
-              <p className="font-bold">{a.title} <span className="text-xs font-semibold uppercase" style={{ color: TIER[a.tier] }}>{a.tier}</span></p>
+              <p className="font-bold">{a.title} <span className="text-xs font-semibold uppercase text-[color:var(--text-light)] dark:text-[color:var(--text-dark)]" style={{ '--text-light': TIER_TEXT[a.tier], '--text-dark': TIER[a.tier] } as React.CSSProperties}>{a.tier}</span></p>
               <p className="text-sm opacity-80">{a.description}</p>
               <div className="h-2 overflow-hidden rounded-full bg-black/20"><div className="h-full" style={{ width: `${(a.progress / a.target) * 100}%`, background: TIER[a.tier] }} /></div>
               <p className="flex justify-between text-xs">

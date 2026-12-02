@@ -39,7 +39,7 @@ export function AccountDataPanel() {
       </div>
 
       <div className="space-y-2 rounded-2xl border border-red-500/40 bg-red-500/10 p-4">
-        <h3 className="font-semibold text-red-600 dark:text-red-300">Delete my account</h3>
+        <h3 className="font-semibold text-red-700 dark:text-red-300">Delete my account</h3>
         <p className="text-sm opacity-90">
           Your name, email, sign-in details, coins, items, achievements and friends are removed right away. Your match and coin history stay without your name. This cannot be undone.
         </p>
